@@ -5,7 +5,7 @@ import logging
 import threading
 import time
 
-from app import analyse, config, db, llm, transcribe
+from app import analyse, config, db, diarize, llm, transcribe
 
 POLL_SECONDS = 2
 log = logging.getLogger("worker")
@@ -59,20 +59,37 @@ def _claim_next() -> tuple[str, bool] | None:
         return row["id"], False
 
 
+def _speaker_turns(recording_id: str, path) -> list[diarize.Turn]:
+    """Speakers add to the transcript; without the models, or if detection fails, the transcript still stands."""
+    if not diarize.available():
+        return []
+    try:
+        return diarize.turns_in_own_process(path)
+    except Exception:  # noqa: BLE001  a speaker failure must not throw away a good transcript
+        log.exception("speaker detection failed for %s", recording_id)
+        return []
+
+
 def _process(recording_id: str) -> None:
     try:
         with db.connect() as conn:
             audio_file = conn.execute("SELECT audio_file FROM recordings WHERE id = ?",
                                       (recording_id,)).fetchone()["audio_file"]
+        path = config.AUDIO_DIR / audio_file
         started = time.perf_counter()
-        segments, duration_ms = transcribe.transcribe(config.AUDIO_DIR / audio_file)
+        segments, duration_ms = transcribe.transcribe(path)
+        speaker_turns = _speaker_turns(recording_id, path)
         seconds = time.perf_counter() - started
         with db.connect() as conn:
             conn.execute("DELETE FROM segments WHERE recording_id = ?", (recording_id,))
             conn.executemany(
-                "INSERT INTO segments (recording_id, start_ms, end_ms, text) VALUES (?, ?, ?, ?)",
-                [(recording_id, s.start_ms, s.end_ms, s.text) for s in segments],
+                "INSERT INTO segments (recording_id, start_ms, end_ms, text, speaker) VALUES (?, ?, ?, ?, ?)",
+                [(recording_id, s.start_ms, s.end_ms, s.text, diarize.speaker_for(s.start_ms, s.end_ms, speaker_turns))
+                 for s in segments],
             )
+            conn.execute("DELETE FROM speakers WHERE recording_id = ?", (recording_id,))
+            conn.executemany("INSERT INTO speakers (recording_id, speaker, talk_ms) VALUES (?, ?, ?)",
+                             [(recording_id, speaker, ms) for speaker, ms in sorted(diarize.talk_time(speaker_turns).items())])
             conn.execute("UPDATE recordings SET status = ?, duration_ms = COALESCE(duration_ms, ?) WHERE id = ?",
                          ("analysing" if config.LLM_ENABLED else "ready", duration_ms, recording_id))
         log.info("transcribed %s: %d segments, %.1f s of audio in %.1f s",

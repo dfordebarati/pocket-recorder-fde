@@ -45,6 +45,16 @@ New-MockRecording "rec_03_hiring_sync.wav" @(
     @("M", "I will send the calendar invites today and share the take home results by Saturday."),
     @("F", "Please also draft the offer letter template, Kabir. We want to close the role this month.")
 )
+New-MockRecording "rec_04_sangeet_textiles_order.wav" @(
+    @("M", "Welcome to Sangeet Textiles. What are you looking for today, madam?"),
+    @("F", "Hello Mohan ji. I am Sunita Kapoor. I need twenty metres of the blue cotton and three maroon silk sarees for my daughter's wedding."),
+    @("M", "The blue cotton is two hundred and forty rupees a metre, and the maroon sarees are four thousand five hundred each."),
+    @("F", "That is fine. Can you deliver everything by Saturday? I will pay five thousand rupees advance today."),
+    @("M", "Yes, Saturday is fine. Rekha, please cut twenty metres of the blue cotton and pack the three sarees by Friday evening."),
+    @("G", "Okay Mohan ji. I will also check if we have matching blouse pieces in stock."),
+    @("M", "Good. And Rekha, call the tailor Imran today and ask if he can stitch two blouses by next Wednesday."),
+    @("G", "I will call him after lunch.")
+)
 # The leading comma keeps a one-line script as a list of lines; PowerShell would flatten it otherwise.
 New-MockRecording "clip.wav" @(
     , @("F", "Note to self. Call the bank on Monday about the loan papers, and ask Priya for the signed lease.")
@@ -53,7 +63,8 @@ New-MockRecording "clip.wav" @(
 $manifest = @(
     [ordered]@{ file = "rec_01_vendor_call.wav"; device_id = "rec-demo"; recorded_at = "2026-12-01T10:05:00+05:30" },
     [ordered]@{ file = "rec_02_team_standup.wav"; device_id = "rec-demo"; recorded_at = "2026-12-02T09:30:00+05:30" },
-    [ordered]@{ file = "rec_03_hiring_sync.wav"; device_id = "rec-demo"; recorded_at = "2026-12-03T16:00:00+05:30" }
+    [ordered]@{ file = "rec_03_hiring_sync.wav"; device_id = "rec-demo"; recorded_at = "2026-12-03T16:00:00+05:30" },
+    [ordered]@{ file = "rec_04_sangeet_textiles_order.wav"; device_id = "rec-demo"; recorded_at = "2026-12-03T11:30:00+05:30" }
 )
 ConvertTo-Json $manifest | Set-Content -Encoding utf8 (Join-Path $OutDir "manifest.json")
 Get-ChildItem $OutDir | ForEach-Object { "{0}  {1:N0} KB" -f $_.Name, ($_.Length / 1KB) }

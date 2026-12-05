@@ -1,4 +1,4 @@
-"""Turns one transcript into a title, a summary, action items, meetings and people.
+"""Turns one transcript into a title, a summary, named speakers, action items (who asked whom), meetings and people.
 The model returns segment ids and dates; this module checks every one before anything is stored."""
 
 import re
@@ -15,6 +15,7 @@ TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 class ActionItem(BaseModel):
     owner: str | None = Field(description="Name of the person who will do it, or null if the transcript does not make it clear")
+    assigned_by: str | None = Field(description="Name of the person who asked for it, or null if the owner took it on themselves or it is unclear")
     task: str = Field(description="What will be done, short, starting with a verb")
     due_phrase: str | None = Field(description="The words used for the deadline, exactly as said, or null")
     due_date: str | None = Field(description="Deadline as YYYY-MM-DD from the calendar, or null if no day can be read")
@@ -34,9 +35,16 @@ class Person(BaseModel):
     role: str | None = Field(description="Role or company if the transcript says it, otherwise null")
 
 
+class SpeakerName(BaseModel):
+    speaker: int = Field(description="The number from a speaker label in the transcript, 1 for S1")
+    name: str | None = Field(description="The speaker's name, only if the conversation shows it, otherwise null")
+    role: str | None = Field(description="Their role if clear, such as shop owner, customer or staff, otherwise null")
+
+
 class Analysis(BaseModel):
     title: str = Field(description="Two to five words naming the conversation, sentence case")
     summary: str = Field(description="Two or three plain sentences: what was discussed and decided")
+    speakers: list[SpeakerName]
     action_items: list[ActionItem]
     meetings: list[Meeting]
     people: list[Person]
@@ -46,7 +54,9 @@ SYSTEM = """You read transcripts from a pocket voice recorder worn by a busy fou
 
 Rules:
 - Use only what the transcript says. Never invent people, tasks, dates or times.
-- The transcript has no speaker labels. Name an owner only when the conversation makes it clear who speaks (for example, someone is greeted by name and the next line answers). Otherwise the owner is null.
+- Each line carries a speaker label (S1, S2, ...) found from the voices; S? means unknown. Use the labels to tell who said what.
+- In speakers, give a label a name only when the conversation shows it: someone is addressed by name and that label answers, or a speaker introduces themselves. Add a role (shop owner, customer, staff, vendor) only if it is clear. Otherwise leave them null.
+- For each action item, owner is who will do it and assigned_by is who asked for it. Use names from the speakers when known. assigned_by is null when the owner took it on themselves.
 - Resolve relative dates ("by Thursday", "next Tuesday", "the 9th", "tomorrow evening") with the calendar given, counting from the recording day. Keep the original words in the phrase field. If a day cannot be pinned down, the date is null.
 - Meetings are calls, meetings, demos, interviews or other events at a given day or time, past or future.
 - Action items are things someone committed to or was asked to do.
@@ -66,10 +76,10 @@ def calendar_table(recorded_day: date) -> str:
 
 def build_prompt(recorded_at: str, segments: list[dict]) -> str:
     recorded = datetime.fromisoformat(recorded_at)
-    transcript = "\n".join(f"[{segment['id']}] {_stamp(segment['start_ms'])} {segment['text']}" for segment in segments)
+    transcript = "\n".join(f"[{segment['id']}] {_stamp(segment['start_ms'])} S{segment['speaker'] or '?'}: {segment['text']}" for segment in segments)
     return (f"Recorded: {recorded.strftime('%A %d %B %Y, %H:%M')}\n\n"
             f"Calendar:\n{calendar_table(recorded.date())}\n\n"
-            f"Transcript, one segment per line as [segment_id] mm:ss text:\n{transcript}")
+            f"Transcript, one segment per line as [segment_id] mm:ss speaker: text:\n{transcript}")
 
 
 def analyse(recording_id: str) -> None:
@@ -77,9 +87,9 @@ def analyse(recording_id: str) -> None:
     with db.connect() as conn:
         recording = conn.execute("SELECT recorded_at FROM recordings WHERE id = ?", (recording_id,)).fetchone()
         segments = [dict(row) for row in conn.execute(
-            "SELECT id, start_ms, text FROM segments WHERE recording_id = ? ORDER BY start_ms", (recording_id,))]
+            "SELECT id, start_ms, text, speaker FROM segments WHERE recording_id = ? ORDER BY start_ms", (recording_id,))]
     if not segments:
-        _store(recording_id, Analysis(title="", summary="No speech in this clip.", action_items=[], meetings=[], people=[]), {})
+        _store(recording_id, Analysis(title="", summary="No speech in this clip.", speakers=[], action_items=[], meetings=[], people=[]), {})
         return
     result = llm.structured(SYSTEM, build_prompt(recording["recorded_at"], segments), Analysis)
     _store(recording_id, result, {segment["id"]: segment["start_ms"] for segment in segments})
@@ -92,8 +102,9 @@ def _store(recording_id: str, result: Analysis, starts: dict[int, int]) -> None:
         for table in ("action_items", "meetings", "people"):
             conn.execute(f"DELETE FROM {table} WHERE recording_id = ?", (recording_id,))
         conn.executemany(
-            "INSERT INTO action_items (recording_id, owner, task, due_phrase, due_date, said_at_ms) VALUES (?, ?, ?, ?, ?, ?)",
-            [(recording_id, _text(item.owner), item.task.strip(), _text(item.due_phrase),
+            "INSERT INTO action_items (recording_id, owner, assigned_by, task, due_phrase, due_date, said_at_ms) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [(recording_id, _text(item.owner), _text(item.assigned_by), item.task.strip(), _text(item.due_phrase),
               _valid(item.due_date, DATE_PATTERN), said_at(item.segment_id)) for item in result.action_items if item.task.strip()])
         conn.executemany(
             "INSERT INTO meetings (recording_id, what, date_phrase, date, time, said_at_ms) VALUES (?, ?, ?, ?, ?, ?)",
@@ -102,6 +113,10 @@ def _store(recording_id: str, result: Analysis, starts: dict[int, int]) -> None:
         conn.executemany(
             "INSERT INTO people (recording_id, name, role) VALUES (?, ?, ?)",
             [(recording_id, person.name.strip(), _text(person.role)) for person in result.people if person.name.strip()])
+        # Only speakers the voice detection found get a name; a label the model made up matches no row.
+        conn.execute("UPDATE speakers SET name = NULL, role = NULL WHERE recording_id = ?", (recording_id,))
+        conn.executemany("UPDATE speakers SET name = ?, role = ? WHERE recording_id = ? AND speaker = ?",
+                         [(_text(item.name), _text(item.role), recording_id, item.speaker) for item in result.speakers])
         # A title from the sample file name wins over the model's; uploads from the recorder have none.
         conn.execute("UPDATE recordings SET summary = ?, title = COALESCE(title, ?) WHERE id = ?",
                      (result.summary.strip(), _text(result.title), recording_id))

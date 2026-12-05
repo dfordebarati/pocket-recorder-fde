@@ -3,16 +3,17 @@ and the recording endpoint serves the result. No test calls the real model."""
 
 from datetime import date
 
-from app import analyse, config, db, llm, worker
+from app import analyse, config, db, diarize, llm, worker
 from tests.test_upload import post
 
 RECORDING_ID = "rec-01_2026-11-05T14-32-10"
 
 
-def add_transcript(lines):
+def add_transcript(lines, speakers=None):
     with db.connect() as conn:
-        conn.executemany("INSERT INTO segments (recording_id, start_ms, end_ms, text) VALUES (?, ?, ?, ?)",
-                         [(RECORDING_ID, start, start + 4000, text) for start, text in lines])
+        conn.executemany("INSERT INTO segments (recording_id, start_ms, end_ms, text, speaker) VALUES (?, ?, ?, ?, ?)",
+                         [(RECORDING_ID, start, start + 4000, text, (speakers or {}).get(start))
+                          for start, text in lines])
         return [row["id"] for row in conn.execute("SELECT id FROM segments ORDER BY start_ms")]
 
 
@@ -40,10 +41,12 @@ def test_analysis_is_checked_then_served(client, monkeypatch):
     seen = fake_model(monkeypatch, analyse.Analysis(
         title="Vendor call",
         summary="Ananya will send the order.",
+        speakers=[],
         action_items=[
-            analyse.ActionItem(owner="Ananya", task="Send the purchase order", due_phrase="by Thursday",
+            analyse.ActionItem(owner="Ananya", assigned_by="Ravi", task="Send the purchase order", due_phrase="by Thursday",
                                due_date="2026-11-12", segment_id=second),
-            analyse.ActionItem(owner=" ", task="Made up", due_phrase=None, due_date="Thursday", segment_id=999),
+            analyse.ActionItem(owner=" ", assigned_by=None, task="Made up", due_phrase=None, due_date="Thursday",
+                               segment_id=999),
         ],
         meetings=[analyse.Meeting(what="Follow-up call", date_phrase="next Tuesday", date="2026-02-30",
                                   time="3 pm", segment_id=first)],
@@ -53,11 +56,11 @@ def test_analysis_is_checked_then_served(client, monkeypatch):
     analyse.analyse(RECORDING_ID)
 
     assert "Thursday 2026-11-05 (recording day)" in seen["prompt"]
-    assert f"[{second}] 00:14 I will send the purchase order" in seen["prompt"]
+    assert f"[{second}] 00:14 S?: I will send the purchase order" in seen["prompt"]
     body = client.get(f"/api/recordings/{RECORDING_ID}").json()
     assert body["title"] == "Vendor call" and body["summary"] == "Ananya will send the order."
     real, invented = body["action_items"]
-    assert (real["due_date"], real["said_at_ms"]) == ("2026-11-12", 14400)
+    assert (real["due_date"], real["said_at_ms"], real["assigned_by"]) == ("2026-11-12", 14400, "Ravi")
     # An id from outside this transcript and a date that is not a date are dropped, not stored.
     assert (invented["owner"], invented["due_date"], invented["said_at_ms"]) == (None, None, None)
     [meeting] = body["meetings"]
@@ -70,7 +73,7 @@ def test_a_title_from_the_file_name_is_kept(client, monkeypatch):
     with db.connect() as conn:
         conn.execute("UPDATE recordings SET title = 'Hiring sync' WHERE id = ?", (RECORDING_ID,))
     add_transcript([(0, "Final interviews are on Monday.")])
-    fake_model(monkeypatch, analyse.Analysis(title="Interview planning", summary="Interviews.",
+    fake_model(monkeypatch, analyse.Analysis(title="Interview planning", summary="Interviews.", speakers=[],
                                              action_items=[], meetings=[], people=[]))
     analyse.analyse(RECORDING_ID)
     assert client.get(f"/api/recordings/{RECORDING_ID}").json()["title"] == "Hiring sync"
@@ -87,3 +90,39 @@ def test_silence_skips_the_model(client, monkeypatch):
 def test_failure_text_hides_the_laptop_folder():
     error = OSError(f"Invalid data found when processing input: '{config.AUDIO_DIR / 'clip.wav'}'")
     assert str(config.AUDIO_DIR) not in worker._shown(error)
+
+
+def test_each_line_takes_the_speaker_who_talks_most_during_it():
+    turns = [diarize.Turn(0, 3000, 1), diarize.Turn(3000, 9000, 2), diarize.Turn(9500, 12000, 1)]
+    assert diarize.speaker_for(0, 2500, turns) == 1
+    assert diarize.speaker_for(2000, 8000, turns) == 2  # 1 s of speaker 1, 5 s of speaker 2
+    assert diarize.speaker_for(20000, 21000, turns) is None
+    assert diarize.talk_time(turns) == {1: 5500, 2: 6000}
+
+
+def test_speakers_are_named_only_when_the_voices_found_them(client, monkeypatch):
+    assert post(client).status_code == 201
+    first, second = add_transcript([(0, "Rekha, pack the sarees by Friday."), (4000, "Okay Mohan ji.")],
+                                   speakers={0: 1, 4000: 2})
+    with db.connect() as conn:
+        conn.executemany("INSERT INTO speakers (recording_id, speaker, talk_ms) VALUES (?, ?, ?)",
+                         [(RECORDING_ID, 1, 3000), (RECORDING_ID, 2, 1000)])
+    seen = fake_model(monkeypatch, analyse.Analysis(
+        title="Order packing", summary="Mohan asks Rekha to pack the order.",
+        speakers=[analyse.SpeakerName(speaker=1, name="Mohan", role="shop owner"),
+                  analyse.SpeakerName(speaker=2, name="Rekha", role="staff"),
+                  analyse.SpeakerName(speaker=7, name="Invented", role=None)],
+        action_items=[analyse.ActionItem(owner="Rekha", assigned_by="Mohan", task="Pack the sarees",
+                                         due_phrase="by Friday", due_date=None, segment_id=first)],
+        meetings=[], people=[]))
+
+    analyse.analyse(RECORDING_ID)
+
+    assert f"[{first}] 00:00 S1: Rekha, pack the sarees" in seen["prompt"]
+    assert f"[{second}] 00:04 S2: Okay Mohan ji." in seen["prompt"]
+    body = client.get(f"/api/recordings/{RECORDING_ID}").json()
+    assert body["speakers"] == [{"speaker": 1, "name": "Mohan", "role": "shop owner", "talk_ms": 3000},
+                                {"speaker": 2, "name": "Rekha", "role": "staff", "talk_ms": 1000}]
+    assert [segment["speaker"] for segment in body["segments"]] == [1, 2]
+    [item] = body["action_items"]
+    assert (item["owner"], item["assigned_by"]) == ("Rekha", "Mohan")

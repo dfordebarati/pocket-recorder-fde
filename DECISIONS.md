@@ -36,3 +36,7 @@ One line per real choice: what, why, what was rejected.
 - Audio files are named by the recording id plus a random tail, because Windows treats names that differ only in letter case as one file.
 - Uploads are copied in 1 MB chunks and refused the moment they pass 50 MB, so an oversized body is never written in full.
 - Each model call times out after 60 s with two retries, so one stuck request cannot hold the worker's queue for the SDK's default 10 minutes.
+- Speakers are found from the voices with sherpa-onnx (pyannote segmentation plus WeSpeaker voice prints), on the CPU without PyTorch, because counting people from the text alone is a guess. The model only puts names to the speakers it is given.
+- Speaker detection runs as its own Python process, because sherpa-onnx holds the global lock and froze the whole server, uploads included, for 27 s on a 58 s clip.
+- The same-speaker cut-off is 0.4 instead of sherpa-onnx's 0.5, because 0.5 merged two women's voices; 0.4 counts all five test recordings right. Tuned on text-to-speech voices only.
+- Action items keep who asked (assigned_by) next to who does it (owner), so a shop owner's instructions to staff read as "Rekha, asked by the owner".

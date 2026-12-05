@@ -44,6 +44,13 @@
 - **A chat answer cited a recording for details the user had given.**
   It put the source mark after "Monday at 11:00" although the recording only said "call the bank on Monday".
   Fix: one rule in the chat instructions; the same question now cites only what the recording says.
+- **The dashboard and uploads froze for 27 s while speakers were detected.**
+  Measured with a ticking thread: sherpa-onnx's process() held Python's global lock for the whole 58 s clip.
+  Fix: run it as its own process (`python -m app.diarize <file>`); the slowest API answer while a clip was
+  processed then was 0.46 s.
+- **Two women's voices counted as one speaker.**
+  With sherpa-onnx's default cut-off of 0.5 the shop recording had 2 speakers instead of 3. A cut-off of 0.4 gave
+  the right count on all five recordings (2, 3, 2, 1 and 3).
 - **An upload whose audio part had no filename got a 422 and the whole file echoed back.**
   Found by sending the clip with `curl -F "audio=<clip.wav"`, the way hand-written firmware might. The recorder
   treats anything but 201 as a reason to retry, so it would have retried forever. Fix: accept that part as

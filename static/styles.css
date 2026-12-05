@@ -232,6 +232,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .line.is-playing .stamp { color: var(--accent); }
 
 .line-meta { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 14px; line-height: 1.45; }
+.line-speaker { margin-right: 0.4em; font-weight: 600; }
 .line.is-static { cursor: default; }
 @media (hover: hover) { .line.is-static:hover { background: transparent; } }
 .summary { margin: 0; font-size: 18px; line-height: 1.6; }

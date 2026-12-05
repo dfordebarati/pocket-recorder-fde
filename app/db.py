@@ -32,7 +32,17 @@ CREATE TABLE IF NOT EXISTS segments (
     recording_id TEXT NOT NULL REFERENCES recordings (id) ON DELETE CASCADE,
     start_ms     INTEGER NOT NULL,
     end_ms       INTEGER NOT NULL,
-    text         TEXT NOT NULL
+    text         TEXT NOT NULL,
+    speaker      INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS speakers (
+    recording_id TEXT NOT NULL REFERENCES recordings (id) ON DELETE CASCADE,
+    speaker      INTEGER NOT NULL,
+    talk_ms      INTEGER NOT NULL,
+    name         TEXT,
+    role         TEXT,
+    PRIMARY KEY (recording_id, speaker)
 );
 CREATE INDEX IF NOT EXISTS segments_by_recording ON segments (recording_id, start_ms);
 
@@ -50,6 +60,7 @@ CREATE TABLE IF NOT EXISTS action_items (
     id           INTEGER PRIMARY KEY,
     recording_id TEXT NOT NULL REFERENCES recordings (id) ON DELETE CASCADE,
     owner        TEXT,
+    assigned_by  TEXT,
     task         TEXT NOT NULL,
     due_phrase   TEXT,
     due_date     TEXT,
@@ -117,3 +128,7 @@ def init() -> None:
         # WAL lets the dashboard read while the worker writes.
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
+        # CREATE TABLE IF NOT EXISTS leaves older databases as they were, so later columns are added here.
+        for table, column in (("segments", "speaker INTEGER"), ("action_items", "assigned_by TEXT")):
+            if column.split()[0] not in {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")

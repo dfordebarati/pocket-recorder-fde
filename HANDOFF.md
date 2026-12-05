@@ -19,7 +19,10 @@
 - Done: a live clip through the running server (transcribed and analysed 12 s after upload, chat answered
   with the right source), and the upload
   now accepts an audio part sent without a filename (docs/NOTES.md).
-- Next: the teammate's recorder posting here over a 2.4 GHz phone hotspot, then make the repo public.
+- Done: speakers. sherpa-onnx finds who spoke when (its own process, so the server never freezes), each line
+  shows its speaker, the dashboard shows each person's talk share, and action items say who asked. A shop role-play
+  with three voices came out right (docs/NOTES.md). Models: scripts/get-speaker-models.ps1.
+- Next: the teammate's recorder posting to http://192.168.1.49:8000/upload on the same Wi-Fi, then make the repo public.
 - Known gaps: see the README. Also `static/app.js` is the biggest file and could split the Ask and Saved views out.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.
   A second Vyohm key also works; ask which one Vyohm wants the app to use.

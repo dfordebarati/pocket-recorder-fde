@@ -159,7 +159,9 @@ function renderRecording(recording) {
     ? el("ol", { class: "transcript", role: "list" }, recording.segments.map((segment) => {
         const line = el("button", { class: "line", type: "button", onclick: () => playFrom(segment.start_ms) },
           el("span", { class: "stamp mono" }, stamp(segment.start_ms)),
-          el("span", { class: "words" }, segment.text));
+          el("span", { class: "words" },
+            segment.speaker ? el("span", { class: "line-speaker" }, speakerLabel(recording.speakers, segment.speaker)) : null,
+            segment.text));
         state.lines.push({ start: segment.start_ms, node: line });
         return el("li", {}, line);
       }))
@@ -185,7 +187,12 @@ function renderRecording(recording) {
 
 const fact = (label, value) => el("div", {}, el("dt", {}, label), el("dd", {}, value));
 
-// Summary, action items, meetings and people. Shown once the analysis has run; every item opens the moment it was said.
+// "Mohan" once the analysis has named a voice, "Speaker 2" until then.
+function speakerLabel(speakers, number) {
+  return speakers.find((speaker) => speaker.speaker === number)?.name || `Speaker ${number}`;
+}
+
+// Summary, speakers, action items, meetings and people. Shown once the analysis has run; every item opens the moment it was said.
 function insights(recording) {
   if (recording.summary === null) return [];
   const block = (id, title, ...content) =>
@@ -195,10 +202,19 @@ function insights(recording) {
     : el("p", { class: "muted" }, empty));
   const sections = [block("summary-title", "Summary", el("p", { class: "summary" }, recording.summary))];
   if (!recording.segments.length) return sections;
+  if (recording.speakers.length) {
+    const total = recording.speakers.reduce((sum, speaker) => sum + speaker.talk_ms, 0) || 1;
+    const people = recording.speakers.length === 1 ? "1 person" : `${recording.speakers.length} people`;
+    sections.push(block("speakers-title", `Speakers: ${people}`, list(recording.speakers, "",
+      (speaker) => el("div", { class: "line is-static" },
+        el("span", { class: "stamp mono" }, `${Math.round((100 * speaker.talk_ms) / total)}%`),
+        el("span", { class: "words" }, speakerLabel(recording.speakers, speaker.speaker),
+          speaker.role && el("span", { class: "line-meta" }, speaker.role))))));
+  }
   sections.push(
     block("actions-title", "Action items", list(recording.action_items, "Nobody committed to anything in this recording.",
       (item) => momentLine(recording.id, item.said_at_ms, item.task,
-        [item.owner, dueText(item.due_phrase, item.due_date)]))),
+        [item.owner, item.assigned_by && `asked by ${item.assigned_by}`, dueText(item.due_phrase, item.due_date)]))),
     block("meetings-title", "Meetings and dates", list(recording.meetings, "No meetings or dates were mentioned.",
       (meeting) => momentLine(recording.id, meeting.said_at_ms, meeting.what,
         [dueText(meeting.date_phrase, meeting.date, meeting.time)]))));
