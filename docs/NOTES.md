@@ -44,6 +44,10 @@
 - **A chat answer cited a recording for details the user had given.**
   It put the source mark after "Monday at 11:00" although the recording only said "call the bank on Monday".
   Fix: one rule in the chat instructions; the same question now cites only what the recording says.
+- **An upload whose audio part had no filename got a 422 and the whole file echoed back.**
+  Found by sending the clip with `curl -F "audio=<clip.wav"`, the way hand-written firmware might. The recorder
+  treats anything but 201 as a reason to retry, so it would have retried forever. Fix: accept that part as
+  text and turn it back into the exact bytes; a test checks the stored file matches byte for byte.
 
 ## Known gaps
 - Sample recordings from Vyohm are not in the repo yet; tests so far use spoken mock meetings made by

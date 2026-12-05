@@ -16,6 +16,9 @@
   sends mail; a test checks for it. 24 tests pass.
 - Done: README, a fresh clone and install from GitHub on E: (tests pass), and a fresh-eyes review whose crashes
   are fixed with tests (docs/NOTES.md).
+- Done: a live clip through the running server (transcribed and analysed 12 s after upload, chat answered
+  with the right source), and the upload
+  now accepts an audio part sent without a filename (docs/NOTES.md).
 - Next: the teammate's recorder posting here over a 2.4 GHz phone hotspot, then make the repo public.
 - Known gaps: see the README. Also `static/app.js` is the biggest file and could split the Ask and Saved views out.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.

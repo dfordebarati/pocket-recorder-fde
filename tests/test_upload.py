@@ -117,3 +117,12 @@ def test_audio_missing_from_disk_is_404(client):
     for path in config.AUDIO_DIR.glob("*"):
         path.unlink()
     assert client.get(f"/api/recordings/{clip_id}/audio").status_code == 404
+
+
+def test_audio_without_a_file_name_is_kept_byte_for_byte(client):
+    # Hand-written firmware can leave filename= out of the audio part; the clip must still be stored.
+    audio = wav_bytes() + bytes(range(256))
+    response = client.post("/upload", data=CONTRACT_FIELDS, files={"audio": (None, audio)})
+    assert response.status_code == 201
+    [row] = stored_rows()
+    assert (config.AUDIO_DIR / row["audio_file"]).read_bytes() == audio
