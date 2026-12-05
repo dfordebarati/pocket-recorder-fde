@@ -33,3 +33,6 @@ One line per real choice: what, why, what was rejected.
 - Events and drafts stay inside this app. Sending to a real calendar or mailbox needs the owner's account, so the brief's "never send" rule is kept by having no sending code at all; a test checks the source for it.
 - An event without an end time gets 30 minutes. Bad dates or times are refused back to the model, which then corrects them or asks.
 - Earlier chat answers go back to the model without their [1] [2] numbers, because it read them as segment ids and tried to correct citations that were already right.
+- Audio files are named by the recording id plus a random tail, because Windows treats names that differ only in letter case as one file.
+- Uploads are copied in 1 MB chunks and refused the moment they pass 50 MB, so an oversized body is never written in full.
+- Each model call times out after 60 s with two retries, so one stuck request cannot hold the worker's queue for the SDK's default 10 minutes.

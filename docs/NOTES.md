@@ -34,6 +34,16 @@
 - **Both nav buttons showed as selected.**
   Cause: the base `.pill` rule sits later in the stylesheet and overrode the nav colour.
   Fix: a more specific selector, `.pill.nav-link`.
+- **A fresh-eyes review found inputs that crashed the upload with a 500.**
+  An oversized `duration_ms`, a year like 0001 (overflows when converted to UTC), and an event id too big for
+  SQLite. Fix: range checks that answer 400 or 404, with tests for each.
+  The same review found that two device ids differing only in letter case wrote one audio file on Windows,
+  that an oversized upload was written in full before being refused, and that failure messages showed the
+  laptop's folder path. Fix: a random tail on audio file names, a capped streaming copy, and the folder
+  removed from shown errors.
+- **A chat answer cited a recording for details the user had given.**
+  It put the source mark after "Monday at 11:00" although the recording only said "call the bank on Monday".
+  Fix: one rule in the chat instructions; the same question now cites only what the recording says.
 
 ## Known gaps
 - Sample recordings from Vyohm are not in the repo yet; tests so far use spoken mock meetings made by

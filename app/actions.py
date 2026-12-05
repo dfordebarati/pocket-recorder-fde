@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 DEFAULT_MINUTES = 30
+MAX_ROW_ID = 2**63 - 1
 KINDS = {"events": "calendar_events", "drafts": "email_drafts"}
 # Which status a button may move a row to, from which status.
 MOVES = {"confirm": ("proposed", "confirmed"), "cancel": (None, "cancelled")}
@@ -50,6 +51,8 @@ def propose_draft(conn: sqlite3.Connection, *, to: str, subject: str, body: str,
 
 
 def get(conn: sqlite3.Connection, kind: str, row_id: int) -> dict:
+    if not 0 < row_id <= MAX_ROW_ID:
+        raise ActionError("not found")  # SQLite cannot even look up a number this large
     row = conn.execute(f"SELECT * FROM {_table(kind)} WHERE id = ?", (row_id,)).fetchone()
     if row is None:
         raise ActionError("not found")

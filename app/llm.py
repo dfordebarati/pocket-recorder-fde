@@ -13,6 +13,7 @@ from app import config
 
 # If the model declines for a policy reason, the API retries on its default fallback model in the same call.
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+REQUEST_TIMEOUT_SECONDS = 60
 
 Result = TypeVar("Result", bound=BaseModel)
 
@@ -25,7 +26,8 @@ class LLMError(RuntimeError):
 def client() -> anthropic.Anthropic:
     if not config.LLM_ENABLED:
         raise LLMError("ANTHROPIC_API_KEY is not set in .env")
-    return anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+    # A stuck request would hold up the worker's queue, so each call gets a minute before it is retried.
+    return anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY, timeout=REQUEST_TIMEOUT_SECONDS, max_retries=2)
 
 
 def structured(system: str, prompt: str, schema: type[Result], *, effort: str = "medium") -> Result:

@@ -49,9 +49,10 @@ def get_audio(recording_id: str) -> FileResponse:
     with db.connect() as conn:
         row = conn.execute("SELECT audio_file FROM recordings WHERE id = ?",
                            (recording_id,)).fetchone()
-    if row is None:
+    path = config.AUDIO_DIR / row["audio_file"] if row else None
+    if path is None or not path.is_file():
         raise HTTPException(404, "recording not found")
-    return FileResponse(config.AUDIO_DIR / row["audio_file"])
+    return FileResponse(path)
 
 
 @router.get("/search")

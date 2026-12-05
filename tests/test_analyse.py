@@ -3,7 +3,7 @@ and the recording endpoint serves the result. No test calls the real model."""
 
 from datetime import date
 
-from app import analyse, db, llm
+from app import analyse, config, db, llm, worker
 from tests.test_upload import post
 
 RECORDING_ID = "rec-01_2026-11-05T14-32-10"
@@ -82,3 +82,8 @@ def test_silence_skips_the_model(client, monkeypatch):
     analyse.analyse(RECORDING_ID)
     body = client.get(f"/api/recordings/{RECORDING_ID}").json()
     assert body["summary"] == "No speech in this clip." and body["title"] is None
+
+
+def test_failure_text_hides_the_laptop_folder():
+    error = OSError(f"Invalid data found when processing input: '{config.AUDIO_DIR / 'clip.wav'}'")
+    assert str(config.AUDIO_DIR) not in worker._shown(error)

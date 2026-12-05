@@ -57,3 +57,7 @@ def test_no_code_can_send_mail():
     source = "\n".join(path.read_text(encoding="utf-8") for path in pathlib.Path("app").glob("*.py"))
     for word in ("smtplib", "sendmail", "send_message", "gmail"):
         assert word not in source
+
+
+def test_an_id_too_large_for_sqlite_is_404(client):
+    assert client.post("/api/events/99999999999999999999/confirm").status_code == 404

@@ -81,7 +81,7 @@ def _process(recording_id: str) -> None:
         log.exception("failed %s", recording_id)
         with db.connect() as conn:
             conn.execute("UPDATE recordings SET status = 'failed', error = ? WHERE id = ?",
-                         (str(error) or type(error).__name__, recording_id))
+                         (_shown(error), recording_id))
         return
     if config.LLM_ENABLED:
         _analyse(recording_id)
@@ -102,3 +102,8 @@ def _analyse(recording_id: str) -> None:
         log.exception("analysis failed %s", recording_id)
     with db.connect() as conn:
         conn.execute("UPDATE recordings SET status = 'ready', error = ? WHERE id = ?", (error, recording_id))
+
+
+def _shown(error: Exception) -> str:
+    # The dashboard shows this text, so the laptop's folder names are taken out of it.
+    return (str(error) or type(error).__name__).replace(str(config.AUDIO_DIR), "audio")

@@ -5,6 +5,8 @@ import io
 import sqlite3
 import wave
 
+import pytest
+
 from app import config
 
 CONTRACT_FIELDS = {
@@ -85,3 +87,33 @@ def test_device_id_cannot_reach_outside_the_audio_folder(client):
 
     assert response.status_code == 400
     assert stored_rows() == []
+
+
+@pytest.mark.parametrize("field, value", [
+    ("duration_ms", "99999999999999999999"),
+    ("duration_ms", "1e30"),
+    ("recorded_at", "0001-01-01T00:00:00+14:00"),
+])
+def test_extreme_values_are_400_not_a_crash(client, field, value):
+    response = post(client, {**CONTRACT_FIELDS, field: value})
+    assert response.status_code == 400 and field in response.json()["detail"]
+    assert not list(config.AUDIO_DIR.glob("*"))
+
+
+def test_ids_differing_only_in_case_keep_separate_audio(client):
+    assert post(client).status_code == 201
+    assert post(client, {**CONTRACT_FIELDS, "device_id": "REC-01"}).status_code == 201
+    assert len(list(config.AUDIO_DIR.glob("*"))) == 2
+
+
+def test_oversized_audio_is_refused_and_not_kept(client, monkeypatch):
+    monkeypatch.setattr(config, "MAX_AUDIO_BYTES", 1000)
+    assert post(client).status_code == 400
+    assert not list(config.AUDIO_DIR.glob("*"))
+
+
+def test_audio_missing_from_disk_is_404(client):
+    clip_id = post(client).json()["id"]
+    for path in config.AUDIO_DIR.glob("*"):
+        path.unlink()
+    assert client.get(f"/api/recordings/{clip_id}/audio").status_code == 404

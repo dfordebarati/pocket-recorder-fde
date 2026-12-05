@@ -14,7 +14,10 @@
 - Done: slice 5. The chat can propose a calendar event or an email draft (`app/actions.py`). Each is stored as proposed,
   shown with Confirm and Cancel, and listed on the Saved page (`#/saved`) once confirmed. The app has no code that
   sends mail; a test checks for it. 24 tests pass.
-- Next: slice 6, README, evidence, final check, the teammate's recorder posting here, then make the repo public.
+- Done: README, a fresh clone and install from GitHub on E: (tests pass), and a fresh-eyes review whose crashes
+  are fixed with tests (docs/NOTES.md).
+- Next: the teammate's recorder posting here over a 2.4 GHz phone hotspot, then make the repo public.
+- Known gaps: see the README. Also `static/app.js` is the biggest file and could split the Ask and Saved views out.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.
   A second Vyohm key also works; ask which one Vyohm wants the app to use.
 - Run: `.venv\Scripts\python -m app`, then `.venv\Scripts\python -m app.ingest data\mock-recordings\manifest.json`.
