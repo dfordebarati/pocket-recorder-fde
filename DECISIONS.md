@@ -20,3 +20,8 @@ One line per real choice: what, why, what was rejected.
 - Tests point config at a temp folder per test, never start the worker and never call the model.
 - LLM: Claude through the API key Vyohm provided for the day, so answers do not depend on a free tier's rate limits. Only `app/llm.py` knows the provider; Gemini with my own key is the fallback.
 - Dashboard routes live in the URL hash (`#/r/<id>?t=<ms>`, `#/search?q=`), so a citation is a plain link that opens the recording at that second. Times are read from the stored string with its zone, so a 10:05 meeting in Kolkata shows 10:05 on any laptop.
+- Model: claude-opus-5-5 at medium effort, set by LLM_MODEL in .env. A recording is a few hundred words, so a call costs little and the stronger model resolves dates and owners more reliably.
+- Analysis uses structured output into Pydantic models, so the reply always parses. The server still checks every segment id against the recording and every date and time against a pattern, and stores null for anything that fails.
+- A failed analysis leaves the clip ready with the reason shown; the transcript and search keep working. Without a key the app transcribes and searches only.
+- Refusals: requests opt into the API's server-side fallback (`fallbacks: "default"`), and a refusal that survives it is reported as an analysis failure.
+- A title from the sample file name is kept; the model's title fills in only for recorder uploads, which arrive without one.

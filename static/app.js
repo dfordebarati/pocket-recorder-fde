@@ -101,12 +101,13 @@ async function refreshList() {
   }
 }
 
-// A recording that is still being processed is reloaded when its status or title changes.
+// A recording that is still being processed is reloaded when its status, title, error or analysis changes.
 function reloadOpenRecordingIfChanged(recordings) {
   const current = route();
   if (current.view !== "recording" || !state.open) return;
   const latest = recordings.find((recording) => recording.id === state.open.id);
-  if (latest && (latest.status !== state.open.status || latest.title !== state.open.title)) {
+  const changed = latest && ["status", "title", "error", "analysed"].some((key) => latest[key] !== state.open[key]);
+  if (changed) {
     state.open = null;
     openRecording(current.id, NaN);
   }
@@ -167,6 +168,7 @@ function renderRecording(recording) {
         fact("Battery", recording.battery_pct === null ? "USB power" : `${recording.battery_pct}%`)),
       status && el("p", { class: `status-line ${recording.status}` }, status)),
     playerControls(),
+    ...insights(recording),
     el("section", { class: "block", "aria-labelledby": "transcript-title" },
       el("h2", { id: "transcript-title" }, "Transcript"),
       transcript));
@@ -174,6 +176,56 @@ function renderRecording(recording) {
 }
 
 const fact = (label, value) => el("div", {}, el("dt", {}, label), el("dd", {}, value));
+
+// Summary, action items, meetings and people. Shown once the analysis has run; every item opens the moment it was said.
+function insights(recording) {
+  if (recording.summary === null) return [];
+  const block = (id, title, ...content) =>
+    el("section", { class: "block", "aria-labelledby": id }, el("h2", { id }, title), ...content);
+  const list = (items, empty, toLine) => (items.length
+    ? el("ul", { class: "transcript", role: "list" }, items.map((item) => el("li", {}, toLine(item))))
+    : el("p", { class: "muted" }, empty));
+  const sections = [block("summary-title", "Summary", el("p", { class: "summary" }, recording.summary))];
+  if (!recording.segments.length) return sections;
+  sections.push(
+    block("actions-title", "Action items", list(recording.action_items, "Nobody committed to anything in this recording.",
+      (item) => momentLine(recording.id, item.said_at_ms, item.task,
+        [item.owner, dueText(item.due_phrase, item.due_date)]))),
+    block("meetings-title", "Meetings and dates", list(recording.meetings, "No meetings or dates were mentioned.",
+      (meeting) => momentLine(recording.id, meeting.said_at_ms, meeting.what,
+        [dueText(meeting.date_phrase, meeting.date, meeting.time)]))));
+  if (recording.people.length) {
+    sections.push(block("people-title", "People", el("p", {},
+      recording.people.map((person) => (person.role ? `${person.name} (${person.role})` : person.name)).join(", "))));
+  }
+  return sections;
+}
+
+function momentLine(recordingId, atMs, text, details) {
+  const meta = details.filter(Boolean).join(" · ");
+  const content = [
+    el("span", { class: "stamp mono" }, atMs === null ? "" : stamp(atMs)),
+    el("span", { class: "words" }, text, meta && el("span", { class: "line-meta" }, meta))];
+  return atMs === null
+    ? el("div", { class: "line is-static" }, ...content)
+    : el("a", { class: "line", href: recordingLink(recordingId, atMs), onclick: (event) => playIfOpen(event, recordingId, atMs) },
+      ...content);
+}
+
+// A second click on the same moment would not change the hash, so the open recording plays it directly.
+function playIfOpen(event, recordingId, atMs) {
+  if (state.open?.id !== recordingId) return;
+  event.preventDefault();
+  history.replaceState(null, "", recordingLink(recordingId, atMs));
+  playFrom(atMs);
+}
+
+// "by Thursday, Thursday 3 December": the words as said, then the day they were resolved to.
+function dueText(phrase, date, time) {
+  const day = date ? `${dayLabel(date)}${time ? `, ${time}` : ""}` : time ?? "";
+  if (phrase && day) return `${phrase}, ${day}`;
+  return phrase || day;
+}
 
 async function showSearch(query) {
   if (document.activeElement !== searchInput) searchInput.value = query;

@@ -25,3 +25,8 @@ WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 WHISPER_LANGUAGE = os.getenv("WHISPER_LANGUAGE", "en") or None
 
 MAX_AUDIO_BYTES = 50 * 1024 * 1024
+
+# Claude does the analysis and the chat. Without a key the app still transcribes and searches.
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+LLM_MODEL = os.getenv("LLM_MODEL", "claude-opus-5-5")
+LLM_ENABLED = bool(ANTHROPIC_API_KEY)

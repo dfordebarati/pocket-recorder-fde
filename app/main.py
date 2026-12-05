@@ -4,7 +4,7 @@ The background worker starts and stops with the server."""
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -28,6 +28,15 @@ app = FastAPI(title="Pocket Recorder", lifespan=lifespan)
 app.include_router(upload.router)
 app.include_router(api.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.middleware("http")
+async def revalidate_dashboard(request: Request, call_next):
+    # Browsers may reuse a cached app.js for hours; no-cache makes them check, so a restart shows new code.
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @app.get("/health")

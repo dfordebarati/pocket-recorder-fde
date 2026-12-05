@@ -1,5 +1,5 @@
-"""JSON API for the dashboard: the recording list, one recording with its transcript, its audio file,
-and full-text search across every transcript."""
+"""JSON API for the dashboard: the recording list, one recording with its transcript and insights,
+its audio file, and full-text search across every transcript."""
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -8,7 +8,8 @@ from app import config, db, search
 
 router = APIRouter(prefix="/api")
 
-LIST_COLUMNS = "id, device_id, recorded_at, duration_ms, battery_pct, source, title, status, error"
+LIST_COLUMNS = ("id, device_id, recorded_at, duration_ms, battery_pct, source, title, status, error, "
+                "summary IS NOT NULL AS analysed")
 
 
 @router.get("/recordings")
@@ -28,7 +29,18 @@ def get_recording(recording_id: str) -> dict:
             raise HTTPException(404, "recording not found")
         segments = conn.execute("SELECT id, start_ms, end_ms, text FROM segments "
                                 "WHERE recording_id = ? ORDER BY start_ms", (recording_id,)).fetchall()
-    return {**dict(row), "segments": [dict(segment) for segment in segments]}
+        action_items = conn.execute("SELECT id, owner, task, due_phrase, due_date, said_at_ms, done FROM action_items "
+                                    "WHERE recording_id = ? ORDER BY said_at_ms IS NULL, said_at_ms, id", (recording_id,)).fetchall()
+        meetings = conn.execute("SELECT id, what, date_phrase, date, time, said_at_ms FROM meetings "
+                                "WHERE recording_id = ? ORDER BY date IS NULL, date, time IS NULL, time, said_at_ms", (recording_id,)).fetchall()
+        people = conn.execute("SELECT name, role FROM people WHERE recording_id = ? ORDER BY id",
+                              (recording_id,)).fetchall()
+    return {**dict(row), "segments": rows(segments), "action_items": rows(action_items),
+            "meetings": rows(meetings), "people": rows(people)}
+
+
+def rows(result: list) -> list[dict]:
+    return [dict(row) for row in result]
 
 
 @router.get("/recordings/{recording_id}/audio")

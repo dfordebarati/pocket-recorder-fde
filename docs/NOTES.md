@@ -4,6 +4,9 @@
 - Speech to text, faster-whisper `small` int8 on this laptop's CPU: 37.3 s of audio in 8.6 s, 22.3 s in 4.1 s,
   7.7 s in 2.1 s. About 13 s of work per minute of audio, so a 30 s clip from the recorder is ready in under 10 s.
   The first clip after a start also pays the model load (42.6 s of audio took 9.7 s).
+- Analysis with claude-opus-5-5 at medium effort: six recordings took 4.1 s to 9.6 s each. Checked by hand against the
+  transcripts: in the vendor call "by Thursday" became Thursday 3 December and "next Tuesday at 3 p.m." became
+  8 December at 15:00, both correct for a recording made on Tuesday 1 December.
 
 ## Problems
 - **Every recording failed right after transcription started.**
@@ -14,7 +17,15 @@
 - **Importing the manifest failed with "Unexpected UTF-8 BOM".**
   Cause: Windows PowerShell writes UTF-8 files with an invisible marker at the start. A manifest made on Windows can have it.
   Fix: read the manifest as `utf-8-sig`, which accepts files with or without the marker.
+- **The dashboard kept showing the old version after a restart.**
+  Cause: Chrome reused its cached `app.js` without asking the server.
+  Fix: the server sends `Cache-Control: no-cache` for `/` and `/static/`, so the browser checks for a newer file every load.
+- **Action items without a timestamp were listed first.**
+  Cause: SQLite sorts NULL before every number. Found by the analysis test.
+  Fix: order by `said_at_ms IS NULL` first.
 
 ## Known gaps
 - Sample recordings from Vyohm are not in the repo yet; tests so far use spoken mock meetings made by
   `scripts/make-mock-recordings.ps1` (Windows text to speech, no real voices).
+- The transcript has no speaker labels, so an owner is named only when the conversation makes it clear
+  (for example, Ananya is greeted and the next line answers). Otherwise the owner is left empty.

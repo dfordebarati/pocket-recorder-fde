@@ -6,7 +6,9 @@
 - Done: slice 2. Dashboard at http://localhost:8000: recordings by day, transcript lines that seek the audio, search with
   highlighted words, phone layout under 900px. A live curl upload showed in the list after 4.5 s, transcribed by 7.5 s.
   Screenshot in docs/evidence/dashboard.jpg.
-- Next: slice 3, summaries and action items through `app/llm.py`.
+- Done: slice 3. After transcription the worker sends the transcript to Claude (`app/analyse.py`, `app/llm.py`) and stores
+  title, summary, action items, meetings and people. Every item links to the second it was said. 10 tests pass.
+- Next: slice 4, chat that answers with sources and says plainly when the recordings do not contain the answer.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.
   A second Vyohm key also works; ask which one Vyohm wants the app to use.
 - Run: `.venv\Scripts\python -m app`, then `.venv\Scripts\python -m app.ingest data\mock-recordings\manifest.json`.

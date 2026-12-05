@@ -64,5 +64,6 @@ const STATUS_TEXT = {
 
 export function statusText(recording) {
   if (recording.status === "failed") return `Could not process: ${recording.error || "unknown error"}`;
+  if (recording.error) return recording.error; // the transcript is fine, the analysis is not
   return STATUS_TEXT[recording.status] ?? "";
 }

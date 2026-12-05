@@ -1,11 +1,11 @@
-"""Background worker: takes queued recordings one at a time, transcribes them and stores the segments.
+"""Background worker: takes queued recordings one at a time, transcribes them, then has them analysed.
 It runs in a thread beside the web server, so uploads answer at once and the dashboard sees progress."""
 
 import logging
 import threading
 import time
 
-from app import config, db, transcribe
+from app import analyse, config, db, llm, transcribe
 
 POLL_SECONDS = 2
 log = logging.getLogger("worker")
@@ -21,29 +21,42 @@ def start() -> threading.Event:
 def _run(stop: threading.Event) -> None:
     _requeue_interrupted()
     while not stop.is_set():
-        recording_id = _claim_next()
-        if recording_id is None:
+        job = _claim_next()
+        if job is None:
             stop.wait(POLL_SECONDS)
             continue
-        _process(recording_id)
+        recording_id, needs_transcript = job
+        if needs_transcript:
+            _process(recording_id)
+        else:
+            _analyse(recording_id)
 
 
 def _requeue_interrupted() -> None:
     # A restart can cut a job off half way; those go back in the queue.
     with db.connect() as conn:
-        conn.execute("UPDATE recordings SET status = 'queued' "
-                     "WHERE status IN ('transcribing', 'analysing')")
+        conn.execute("UPDATE recordings SET status = 'queued' WHERE status = 'transcribing'")
+        conn.execute("UPDATE recordings SET status = 'ready' WHERE status = 'analysing'")
 
 
-def _claim_next() -> str | None:
+def _claim_next() -> tuple[str, bool] | None:
+    """The oldest queued clip first. When none is waiting, a transcribed clip that was never analysed
+    (for example, transcribed before a key was set) gets its analysis."""
     with db.connect() as conn:
         row = conn.execute("SELECT id FROM recordings WHERE status = 'queued' "
                            "ORDER BY recorded_at_utc LIMIT 1").fetchone()
+        if row is not None:
+            conn.execute("UPDATE recordings SET status = 'transcribing', error = NULL WHERE id = ?",
+                         (row["id"],))
+            return row["id"], True
+        if not config.LLM_ENABLED:
+            return None
+        row = conn.execute("SELECT id FROM recordings WHERE status = 'ready' AND summary IS NULL "
+                           "AND error IS NULL ORDER BY recorded_at_utc LIMIT 1").fetchone()
         if row is None:
             return None
-        conn.execute("UPDATE recordings SET status = 'transcribing', error = NULL WHERE id = ?",
-                     (row["id"],))
-        return row["id"]
+        conn.execute("UPDATE recordings SET status = 'analysing' WHERE id = ?", (row["id"],))
+        return row["id"], False
 
 
 def _process(recording_id: str) -> None:
@@ -60,9 +73,8 @@ def _process(recording_id: str) -> None:
                 "INSERT INTO segments (recording_id, start_ms, end_ms, text) VALUES (?, ?, ?, ?)",
                 [(recording_id, s.start_ms, s.end_ms, s.text) for s in segments],
             )
-            conn.execute("UPDATE recordings SET status = 'ready', "
-                         "duration_ms = COALESCE(duration_ms, ?) WHERE id = ?",
-                         (duration_ms, recording_id))
+            conn.execute("UPDATE recordings SET status = ?, duration_ms = COALESCE(duration_ms, ?) WHERE id = ?",
+                         ("analysing" if config.LLM_ENABLED else "ready", duration_ms, recording_id))
         log.info("transcribed %s: %d segments, %.1f s of audio in %.1f s",
                  recording_id, len(segments), duration_ms / 1000, seconds)
     except Exception as error:  # noqa: BLE001  one bad file must not stop the worker; the error is shown on the dashboard
@@ -70,3 +82,23 @@ def _process(recording_id: str) -> None:
         with db.connect() as conn:
             conn.execute("UPDATE recordings SET status = 'failed', error = ? WHERE id = ?",
                          (str(error) or type(error).__name__, recording_id))
+        return
+    if config.LLM_ENABLED:
+        _analyse(recording_id)
+
+
+def _analyse(recording_id: str) -> None:
+    # A failed analysis keeps the transcript usable: the clip is ready and the reason is shown beside it.
+    started = time.perf_counter()
+    try:
+        analyse.analyse(recording_id)
+        error = None
+        log.info("analysed %s in %.1f s", recording_id, time.perf_counter() - started)
+    except llm.LLMError as failure:
+        error = f"Analysis failed: {failure}"
+        log.warning("analysis failed %s: %s", recording_id, failure)
+    except Exception as failure:  # noqa: BLE001  same reason as in _process
+        error = f"Analysis failed: {failure}"
+        log.exception("analysis failed %s", recording_id)
+    with db.connect() as conn:
+        conn.execute("UPDATE recordings SET status = 'ready', error = ? WHERE id = ?", (error, recording_id))
