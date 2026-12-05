@@ -5,8 +5,12 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from app import config, db, upload, worker
+from app import api, config, db, upload, worker
+
+STATIC_DIR = config.ROOT / "static"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -22,8 +26,15 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Pocket Recorder", lifespan=lifespan)
 app.include_router(upload.router)
+app.include_router(api.router)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/health")
 def health() -> dict[str, bool]:
     return {"ok": True}
+
+
+@app.get("/", include_in_schema=False)
+def dashboard() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")

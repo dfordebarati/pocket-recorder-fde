@@ -19,3 +19,4 @@ One line per real choice: what, why, what was rejected.
 - Agent tools: search_transcripts, get_recording, list_action_items, list_schedule (meetings mentioned plus confirmed events), create_calendar_event and draft_email. The last two only create proposed rows.
 - Tests point config at a temp folder per test, never start the worker and never call the model.
 - LLM: Claude through the API key Vyohm provided for the day, so answers do not depend on a free tier's rate limits. Only `app/llm.py` knows the provider; Gemini with my own key is the fallback.
+- Dashboard routes live in the URL hash (`#/r/<id>?t=<ms>`, `#/search?q=`), so a citation is a plain link that opens the recording at that second. Times are read from the stored string with its zone, so a 10:05 meeting in Kolkata shows 10:05 on any laptop.

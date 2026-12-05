@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#E7EAE3">
+  <title>Pocket Recorder</title>
+  <link rel="preload" href="/static/fonts/archivo-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#reader">Skip to the open recording</a>
+  <div class="shell" data-view="list">
+    <aside class="rail" aria-label="Recordings">
+      <p class="brand">Pocket Recorder</p>
+      <form class="search" role="search" id="search-form">
+        <label for="search-input" class="visually-hidden">Search every transcript</label>
+        <input id="search-input" type="search" placeholder="Search what was said" autocomplete="off" spellcheck="false">
+      </form>
+      <div id="recording-list" class="recording-list"></div>
+    </aside>
+    <main id="reader" class="reader" tabindex="-1"></main>
+  </div>
+  <audio id="player" preload="metadata"></audio>
+</body>
+</html>

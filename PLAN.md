@@ -21,7 +21,7 @@ calendar_events and email_drafts, each with status proposed, confirmed or cancel
 
 **Slices** (times assume a 16:15 demo; shift once confirmed)
 1. 13:00 L1 + upload (done 13:25). Accept: every sample has segments; the brief's curl gets 201, a repeat gets the same id, no audio gets 400.
-2. 13:40 L2 dashboard. Accept: list by day, clicking a line seeks the audio, search finds a phrase, a new upload appears without reload.
+2. 13:40 L2 dashboard (done 13:40). Accept: list by day, clicking a line seeks the audio, search finds a phrase, a new upload appears without reload.
 3. 14:15 L3 insights. Accept: each recording shows summary, action items with phrase and resolved date, meetings, people.
 4. 14:45 L4 + honesty. Accept: a sample question gets "Title · date · at mm:ss"; a question with no answer says so.
 5. 15:20 L5. Accept: event and draft are saved only after Confirm; the code has no way to send mail.
