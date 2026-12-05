@@ -1,10 +1,11 @@
 """JSON API for the dashboard: the recording list, one recording with its transcript and insights,
-its audio file, and full-text search across every transcript."""
+its audio file, full-text search, and the chat that answers from the recordings."""
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
-from app import config, db, search
+from app import agent, config, db, llm, search
 
 router = APIRouter(prefix="/api")
 
@@ -58,3 +59,26 @@ def search_transcripts(q: str = "") -> dict:
     with db.connect() as conn:
         hits = search.search(conn, q, limit=50)
     return {"query": q, "hits": hits}
+
+
+class ChatTurn(BaseModel):
+    role: str
+    text: str
+
+
+class ChatRequest(BaseModel):
+    question: str
+    history: list[ChatTurn] = []
+
+
+@router.post("/chat")
+def chat(request: ChatRequest) -> dict:
+    question = request.question.strip()
+    if not question:
+        raise HTTPException(400, "question is empty")
+    if not config.LLM_ENABLED:
+        raise HTTPException(503, "Chat needs ANTHROPIC_API_KEY in .env")
+    try:
+        return agent.ask(question, [turn.model_dump() for turn in request.history])
+    except llm.LLMError as error:
+        raise HTTPException(502, str(error)) from error

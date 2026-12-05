@@ -1,5 +1,5 @@
-// Dashboard: polls the recording list, routes by the URL hash (#/r/<id>?t=<ms>, #/search?q=<text>),
-// and keeps the transcript in step with the audio so any line can be played from where it starts.
+// Dashboard: polls the recording list, routes by the URL hash (#/r/<id>?t=<ms>, #/search?q=<text>, #/ask),
+// keeps the transcript in step with the audio, and runs the chat whose answers link to the moments they cite.
 import { el, localParts, dayLabel, stamp, length, titleOf, statusText } from "./ui.js";
 
 const POLL_MS = 4000;
@@ -13,7 +13,9 @@ const reader = document.getElementById("reader");
 const searchInput = document.getElementById("search-input");
 const player = document.getElementById("player");
 
-const state = { recordings: null, listKey: "", listError: null, open: null, lines: [], activeLine: null };
+const state = { recordings: null, listKey: "", listError: null, open: null, lines: [], activeLine: null, chat: [] };
+
+const ASK_EXAMPLES = ["What do I need to do this week?", "Which meetings are coming up?", "Who did I talk to yesterday?"];
 
 async function getJSON(url) {
   const response = await fetch(url);
@@ -28,6 +30,7 @@ function route() {
     return { view: "recording", id: decodeURIComponent(path.slice(3)), at: Number(params.get("t") ?? NaN) };
   }
   if (path === "/search") return { view: "search", q: params.get("q") ?? "" };
+  if (path === "/ask") return { view: "ask" };
   return { view: "list" };
 }
 
@@ -36,9 +39,11 @@ const recordingLink = (id, atMs) => `#/r/${encodeURIComponent(id)}${Number.isFin
 function render() {
   const current = route();
   shell.dataset.view = current.view;
+  document.getElementById("ask-link").toggleAttribute("aria-current", current.view === "ask");
   renderList();
   if (current.view === "recording") openRecording(current.id, current.at);
   else if (current.view === "search") showSearch(current.q);
+  else if (current.view === "ask") showAsk();
   else showHome();
 }
 
@@ -276,6 +281,83 @@ function markHits(snippet) {
 function notice(title, detail, action) {
   return el("div", { class: "notice" }, el("p", { class: "notice-title" }, title),
     detail && el("p", { class: "muted" }, detail), action);
+}
+
+/* Ask: questions answered only from the recordings */
+
+function showAsk(focus = true) {
+  const pending = state.chat.some((turn) => turn.pending);
+  const input = el("input", { id: "ask-input", type: "text", autocomplete: "off", required: true,
+    placeholder: "Ask about a meeting, a promise or a date", disabled: pending });
+  const form = el("form", { class: "ask-form", onsubmit: (event) => { event.preventDefault(); ask(input.value); } },
+    el("label", { for: "ask-input", class: "visually-hidden" }, "Your question"),
+    input,
+    el("button", { class: "pill play", type: "submit", disabled: pending }, pending ? "Asking…" : "Ask"));
+  reader.replaceChildren(
+    el("header", { class: "reader-head" },
+      el("p", { class: "back" }, el("a", { class: "back-link", href: "#/" }, "All recordings")),
+      el("h1", {}, "Ask your recordings"),
+      el("p", { class: "muted" }, "Answers come only from what was said, and each one links to the moment it comes from.")),
+    state.chat.length
+      ? el("ol", { class: "chat", role: "list" }, state.chat.map(chatTurn))
+      : el("div", { class: "suggestions" }, ASK_EXAMPLES.map((example) =>
+          el("button", { class: "pill quiet", type: "button", onclick: () => ask(example) }, example))),
+    form);
+  if (focus && !pending && WIDE.matches) input.focus();
+}
+
+async function ask(text) {
+  const question = text.trim();
+  if (!question || state.chat.some((turn) => turn.pending)) return;
+  const history = state.chat.filter((turn) => turn.answer).flatMap((turn) =>
+    [{ role: "user", text: turn.question }, { role: "assistant", text: turn.answer }]);
+  const turn = { question, pending: true };
+  state.chat.push(turn);
+  showAsk(false);
+  reader.scrollTop = reader.scrollHeight;
+  try {
+    const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, history }) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.detail || `${response.status} ${response.statusText}`);
+    Object.assign(turn, { answer: body.answer, sources: body.sources, found: body.found });
+  } catch (error) {
+    turn.error = `Could not answer: ${error.message}`;
+  }
+  turn.pending = false;
+  if (route().view === "ask") {
+    showAsk();
+    reader.scrollTop = reader.scrollHeight;
+  }
+}
+
+function chatTurn(turn) {
+  let reply;
+  if (turn.pending) reply = el("p", { class: "muted" }, "Looking through your recordings…");
+  else if (turn.error) reply = el("p", { class: "status-line failed" }, turn.error);
+  else {
+    reply = [el("p", { class: `answer${turn.found ? "" : " muted"}` }, citeLinks(turn.answer, turn.sources)),
+      turn.sources.length > 0 && el("ol", { class: "transcript", role: "list", "aria-label": "Sources" },
+        turn.sources.map((source, index) => {
+          const { date, time } = localParts(source.recorded_at);
+          return el("li", {}, el("a", { class: "line", href: recordingLink(source.recording_id, source.start_ms) },
+            el("span", { class: "stamp mono" }, `[${index + 1}]`),
+            el("span", { class: "words" }, `“${source.text}”`,
+              el("span", { class: "line-meta" }, `${titleOf(source)} · ${dayLabel(date)}, ${time} · at ${stamp(source.start_ms)}`))));
+        }))];
+  }
+  return el("li", { class: "turn" }, el("p", { class: "question" }, turn.question), reply);
+}
+
+// The server numbers citations [1], [2] in the order of the sources list; each becomes a link to that moment.
+function citeLinks(answer, sources) {
+  return answer.split(/(\[\d+\])/).filter(Boolean).map((part) => {
+    const source = /^\[\d+\]$/.test(part) ? sources[Number(part.slice(1, -1)) - 1] : null;
+    return source
+      ? el("a", { class: "cite mono", href: recordingLink(source.recording_id, source.start_ms),
+          "aria-label": `Source ${part.slice(1, -1)}` }, part)
+      : part;
+  });
 }
 
 /* Audio */

@@ -1,0 +1,15 @@
+
+## When is the investor demo?  (4.9 s)
+The investor demo is on Thursday, December 10 at 11am, and a dry run is planned for December 9 [1]. This came up in the team standup on Wednesday, December 2 [1].
+  [1] Team standup 2026-12-02T09:30 at 23s: The investor demo is on December 10 at 11am, so let's do a dry run on the 9th.
+
+## What did I promise Ravi?  (12.1 s)
+On the vendor call on Tuesday 1 December, Ravi addressed the other person as Ananya, so I can't tell if that was you [1][2]. In that call, Ananya promised Ravi two things: to send the purchase order by Thursday and to confirm the delivery address by Friday [3]. They also agreed on a follow-up call next Tuesday at 3 p.m. to lock the delivery date [4]. In return, Ravi said he would email the updated quote that same day [5].
+  [1] Vendor call 2026-12-01T10:05 at 0s: Hi Ravi, thanks for joining. Let's go over the packaging order for the pilot.
+  [2] Vendor call 2026-12-01T10:05 at 6s: Sure, Ananya. We can deliver 2000 boxes, but we need the purchase order first.
+  [3] Vendor call 2026-12-01T10:05 at 14s: Understood. I will send the purchase order by Thursday, and I will confirm the delivery address by Friday.
+  [4] Vendor call 2026-12-01T10:05 at 30s: Okay. Let's have a follow-up call next Tuesday at 3 p.m. to lock the delivery date.
+  [5] Vendor call 2026-12-01T10:05 at 37s: Works for me. I will email you the updated quote today.
+
+## What is our office wifi password?  (6.0 s)
+I could not find that in your recordings.

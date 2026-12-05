@@ -7,6 +7,8 @@
 - Analysis with claude-opus-5-5 at medium effort: six recordings took 4.1 s to 9.6 s each. Checked by hand against the
   transcripts: in the vendor call "by Thursday" became Thursday 3 December and "next Tuesday at 3 p.m." became
   8 December at 15:00, both correct for a recording made on Tuesday 1 December.
+- Chat: answers took 4.9 s to 12.1 s (docs/evidence/chat-answers.txt). A question the recordings cannot answer
+  ("office wifi password") returned the not-found sentence with no sources.
 
 ## Problems
 - **Every recording failed right after transcription started.**
@@ -23,6 +25,9 @@
 - **Action items without a timestamp were listed first.**
   Cause: SQLite sorts NULL before every number. Found by the analysis test.
   Fix: order by `said_at_ms IS NULL` first.
+- **The chat said "you (Ananya)" when asked "what did I promise Ravi".**
+  Cause: nothing told the model that the founder's name is unknown, so it took the speaker Ravi greeted to be the user.
+  Fix: one line in the chat instructions; the same question now answers that Ravi addressed Ananya and it cannot tell if that was the user.
 
 ## Known gaps
 - Sample recordings from Vyohm are not in the repo yet; tests so far use spoken mock meetings made by

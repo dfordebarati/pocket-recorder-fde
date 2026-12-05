@@ -8,7 +8,10 @@
   Screenshot in docs/evidence/dashboard.jpg.
 - Done: slice 3. After transcription the worker sends the transcript to Claude (`app/analyse.py`, `app/llm.py`) and stores
   title, summary, action items, meetings and people. Every item links to the second it was said. 10 tests pass.
-- Next: slice 4, chat that answers with sources and says plainly when the recordings do not contain the answer.
+- Done: slice 4. The Ask view (`#/ask`) sends questions to `app/agent.py`, which searches with read-only tools and
+  answers with numbered sources that open the recording at that second. Anything without a real source becomes
+  "I could not find that in your recordings." 15 tests pass. Sample answers in docs/evidence/chat-answers.txt.
+- Next: slice 5, calendar event and email draft proposals that are saved only after Confirm.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.
   A second Vyohm key also works; ask which one Vyohm wants the app to use.
 - Run: `.venv\Scripts\python -m app`, then `.venv\Scripts\python -m app.ingest data\mock-recordings\manifest.json`.

@@ -77,7 +77,9 @@ button, a, input { touch-action: manipulation; }
   padding: 22px 12px 0 16px;
 }
 
-.brand { margin: 0; padding: 0 8px; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+.rail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 8px; }
+.brand { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+.ask-link[aria-current] { background: var(--accent); color: var(--accent-ink); }
 
 .search input {
   width: 100%;
@@ -234,6 +236,25 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 
 mark { padding: 0 2px; border-radius: 4px; background: var(--accent-tint); color: inherit; }
 
+/* Ask */
+
+.pill:disabled { cursor: default; opacity: 0.6; }
+.pill.quiet { height: auto; min-height: 44px; padding: 10px 20px; background: var(--ground); color: var(--ink); font-weight: 500; text-align: left; }
+@media (hover: hover) { .pill.quiet:hover { background: var(--ground-raised); } }
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat { display: grid; gap: 40px; margin: 0; padding: 0; list-style: none; }
+.question { margin: 0 0 10px; font-size: 20px; font-weight: 620; letter-spacing: -0.01em; }
+.answer { margin: 0 0 14px; font-size: 18px; line-height: 1.6; }
+.cite { padding: 0 2px; color: var(--accent); font-size: 14px; text-decoration: none; }
+.ask-form {
+  position: sticky; bottom: 16px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px;
+  margin-top: 32px; padding: 6px;
+  border-radius: 999px; background: var(--ground);
+}
+.ask-form input { height: 44px; min-width: 0; padding: 0 18px; border: 0; border-radius: 999px; background: var(--paper); }
+.ask-form input::placeholder { color: var(--ink-muted); }
+
 /* Phones: one column, the list or the open recording */
 
 @media (max-width: 899px) {
@@ -242,7 +263,7 @@ mark { padding: 0 2px; border-radius: 4px; background: var(--accent-tint); color
   .recording-list, .reader { overflow: visible; }
   .reader { min-height: 100dvh; padding: 16px 20px 72px; }
   .shell[data-view="list"] .reader { display: none; }
-  .shell[data-view="recording"] .rail { display: none; }
+  .shell[data-view="recording"] .rail, .shell[data-view="ask"] .rail { display: none; }
   .shell[data-view="search"] .recording-list { display: none; }
   .back { display: block; }
   .player { padding-right: 14px; gap: 10px; }

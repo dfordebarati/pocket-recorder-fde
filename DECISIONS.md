@@ -25,3 +25,7 @@ One line per real choice: what, why, what was rejected.
 - A failed analysis leaves the clip ready with the reason shown; the transcript and search keep working. Without a key the app transcribes and searches only.
 - Refusals: requests opt into the API's server-side fallback (`fallbacks: "default"`), and a refusal that survives it is reported as an analysis failure.
 - A title from the sample file name is kept; the model's title fills in only for recorder uploads, which arrive without one.
+- Chat runs its own tool loop on the Messages API (`llm.run_tools`) instead of a hosted agent service: the data is a SQLite file on this laptop, the tools are five SQL queries, and the loop has to record which segment ids each question's tools returned so citations can be checked.
+- Chat history is sent back as plain question and answer text, at most six turns, so each question stays cheap and no earlier tool output can be cited again.
+- The chat's final reply is JSON (found, answer, segment_ids) through structured output, so the server never has to guess where the sources are.
+- The model is told the transcripts have no speaker labels, so it says who spoke only when the transcript shows it instead of assuming the founder's name.
