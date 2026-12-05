@@ -144,6 +144,7 @@ button, a, input { touch-action: manipulation; }
   scrollbar-color: var(--track) transparent;
 }
 .reader > * { max-width: 720px; }
+.reader > .ask-dock { max-width: 748px; }
 
 .reader-head { display: grid; gap: 16px; margin-bottom: 28px; }
 h1 {
@@ -253,10 +254,18 @@ mark { padding: 0 2px; border-radius: 4px; background: var(--accent-tint); color
 .question { margin: 0 0 10px; font-size: 20px; font-weight: 620; letter-spacing: -0.01em; }
 .answer { margin: 0 0 14px; font-size: 18px; line-height: 1.6; }
 .cite { padding: 0 2px; color: var(--accent); font-size: 14px; text-decoration: none; }
+/* The dock is pinned to the very bottom on a solid strip, so answers and their Confirm buttons
+   scroll fully out of sight behind it instead of showing above and below the box. The reader's
+   bottom padding is dropped on this view because sticky stops short of a scroller's padding. */
+.shell[data-view="ask"] .reader { padding-bottom: 0; }
+.ask-dock {
+  position: sticky; bottom: 0; z-index: 1;
+  margin: 32px -14px 0; padding: 12px 14px 20px;
+  background: var(--paper);
+}
 .ask-form {
-  position: sticky; bottom: 16px;
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px;
-  margin-top: 32px; padding: 6px;
+  padding: 6px;
   border-radius: 999px; background: var(--ground);
 }
 .ask-form input { height: 44px; min-width: 0; padding: 0 18px; border: 0; border-radius: 999px; background: var(--paper); }

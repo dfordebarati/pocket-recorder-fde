@@ -327,7 +327,7 @@ function showAsk(focus = true) {
       ? el("ol", { class: "chat", role: "list" }, state.chat.map(chatTurn))
       : el("div", { class: "suggestions" }, ASK_EXAMPLES.map((example) =>
           el("button", { class: "pill quiet", type: "button", onclick: () => ask(example) }, example))),
-    form);
+    el("div", { class: "ask-dock" }, form));
   if (focus && !pending && WIDE.matches) input.focus();
 }
 
@@ -390,7 +390,7 @@ function citeLinks(answer, sources) {
 
 const STATUS_NOTE = {
   events: { proposed: "Waiting for your Confirm.", confirmed: "Saved to your calendar here. Nobody was invited or emailed.", cancelled: "Cancelled." },
-  drafts: { proposed: "Waiting for your Confirm.", confirmed: "Saved as a draft. It has not been sent.", cancelled: "Cancelled." },
+  drafts: { proposed: "Waiting for your Confirm.", confirmed: "Saved as a draft. Nothing was sent; open it in Gmail to send it yourself.", cancelled: "Cancelled." },
 };
 
 function proposalCard(item) {
@@ -405,12 +405,23 @@ function proposalCard(item) {
   const button = (label, action, quiet) => el("button", { class: `pill${quiet ? " quiet" : " play"}`, type: "button",
     onclick: (event) => press(item, action, event.currentTarget.closest(".proposal")) }, label);
   const buttons = item.status === "proposed" ? [button("Confirm", "confirm"), button("Cancel", "cancel", true)]
-    : item.status === "confirmed" ? [button("Remove", "cancel", true)] : [];
+    : item.status === "confirmed" ? [!isEvent && gmailLink(item), button("Remove", "cancel", true)].filter(Boolean) : [];
   return el("article", { class: `proposal is-${item.status}`, "aria-label": isEvent ? "Calendar event" : "Email draft" },
     el("p", { class: "proposal-kind" }, isEvent ? "Calendar event" : "Email draft"),
     ...details,
     el("p", { class: "proposal-note", role: "status" }, STATUS_NOTE[item.kind][item.status]),
     buttons.length > 0 && el("div", { class: "proposal-actions" }, buttons));
+}
+
+// The app never sends mail. A confirmed draft opens in the owner's own Gmail, filled in, and they press Send.
+// The To field is filled only when the draft names an address; a bare name is left for them to complete.
+const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function gmailLink(draft) {
+  const params = new URLSearchParams({ view: "cm", fs: "1", su: draft.subject, body: draft.body });
+  if (EMAIL_ADDRESS.test(draft.to_address.trim())) params.set("to", draft.to_address.trim());
+  return el("a", { class: "pill play", href: `https://mail.google.com/mail/?${params}`, target: "_blank",
+    rel: "noopener" }, "Open in Gmail");
 }
 
 async function press(item, action, card) {
