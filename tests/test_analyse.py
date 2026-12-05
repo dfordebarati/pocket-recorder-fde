@@ -3,7 +3,7 @@ and the recording endpoint serves the result. No test calls the real model."""
 
 from datetime import date
 
-from app import analyse, config, db, diarize, llm, worker
+from app import analyse, config, db, diarize, llm, orders, worker
 from tests.test_upload import post
 
 RECORDING_ID = "rec-01_2026-11-05T14-32-10"
@@ -48,6 +48,7 @@ def test_analysis_is_checked_then_served(client, monkeypatch):
             analyse.ActionItem(owner=" ", assigned_by=None, task="Made up", due_phrase=None, due_date="Thursday",
                                segment_id=999),
         ],
+        orders=[],
         meetings=[analyse.Meeting(what="Follow-up call", date_phrase="next Tuesday", date="2026-02-30",
                                   time="3 pm", segment_id=first)],
         people=[analyse.Person(name="Ravi", role=None), analyse.Person(name=" ", role=None)],
@@ -74,7 +75,7 @@ def test_a_title_from_the_file_name_is_kept(client, monkeypatch):
         conn.execute("UPDATE recordings SET title = 'Hiring sync' WHERE id = ?", (RECORDING_ID,))
     add_transcript([(0, "Final interviews are on Monday.")])
     fake_model(monkeypatch, analyse.Analysis(title="Interview planning", summary="Interviews.", speakers=[],
-                                             action_items=[], meetings=[], people=[]))
+                                             action_items=[], orders=[], meetings=[], people=[]))
     analyse.analyse(RECORDING_ID)
     assert client.get(f"/api/recordings/{RECORDING_ID}").json()["title"] == "Hiring sync"
 
@@ -114,7 +115,7 @@ def test_speakers_are_named_only_when_the_voices_found_them(client, monkeypatch)
                   analyse.SpeakerName(speaker=7, name="Invented", role=None)],
         action_items=[analyse.ActionItem(owner="Rekha", assigned_by="Mohan", task="Pack the sarees",
                                          due_phrase="by Friday", due_date=None, segment_id=first)],
-        meetings=[], people=[]))
+        orders=[], meetings=[], people=[]))
 
     analyse.analyse(RECORDING_ID)
 
@@ -126,3 +127,33 @@ def test_speakers_are_named_only_when_the_voices_found_them(client, monkeypatch)
     assert [segment["speaker"] for segment in body["segments"]] == [1, 2]
     [item] = body["action_items"]
     assert (item["owner"], item["assigned_by"]) == ("Rekha", "Mohan")
+
+
+def test_orders_keep_the_numbers_said_and_the_app_does_the_sums(client, monkeypatch):
+    assert post(client).status_code == 201
+    [first] = add_transcript([(0, "Twenty metres of the blue cotton and three maroon sarees, delivered by Saturday.")])
+    fake_model(monkeypatch, analyse.Analysis(
+        title="Saree order", summary="An order.", speakers=[], action_items=[], meetings=[], people=[],
+        orders=[
+            analyse.Order(customer="Sunita Kapoor", advance=5000, delivery_phrase="by Saturday",
+                          delivery_date="2026-11-07", segment_id=first, lines=[
+                              analyse.OrderLine(item="blue cotton", quantity=20, unit="metres", unit_price=240),
+                              analyse.OrderLine(item="maroon silk saree", quantity=3, unit=None, unit_price=4500)]),
+            analyse.Order(customer=None, advance=-1, delivery_phrase=None, delivery_date="Saturday", segment_id=999,
+                          lines=[analyse.OrderLine(item="lace", quantity=2, unit="metres", unit_price=None)]),
+            analyse.Order(customer="Nobody", advance=None, delivery_phrase=None, delivery_date=None, segment_id=first,
+                          lines=[analyse.OrderLine(item=" ", quantity=1, unit=None, unit_price=1)]),
+        ]))
+
+    analyse.analyse(RECORDING_ID)
+
+    sunita, unpriced = client.get(f"/api/recordings/{RECORDING_ID}").json()["orders"]
+    assert [line["total"] for line in sunita["lines"]] == [4800, 13500]
+    assert (sunita["total"], sunita["advance"], sunita["due"], sunita["said_at_ms"]) == (18300, 5000, 13300, 0)
+    # A missing price leaves the total unknown instead of a partial sum; bad numbers and ids are dropped.
+    assert (unpriced["total"], unpriced["due"], unpriced["advance"], unpriced["delivery_date"], unpriced["said_at_ms"])         == (None, None, None, None, None)
+    board = client.get("/api/orders").json()
+    assert board["summary"] == {"orders": 2, "value": 18300, "advance": 5000, "due": 13300, "unpriced": 1}
+    assert orders.describe(sunita) == ("Sunita Kapoor: 20 metres blue cotton at 240 each = 4800; "
+                                       "3 maroon silk saree at 4500 each = 13500; total 18300, advance 5000, "
+                                       "still due 13300; delivery by Saturday (2026-11-07)")

@@ -31,3 +31,4 @@ calendar_events and email_drafts, each with status proposed, confirmed or cancel
 quota (settle before slice 3) · sample files not here yet (spoken test clips until then) · Windows
 firewall blocking port 8000 for the recorder.
 - Speakers and who asked whom: done 16:26 (after the checkpoint feedback asked for more than transcripts).
+- Orders with totals in code, Orders page, chat knows speakers and orders: done 16:40.

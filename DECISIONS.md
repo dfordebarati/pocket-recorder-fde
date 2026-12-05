@@ -40,3 +40,6 @@ One line per real choice: what, why, what was rejected.
 - Speaker detection runs as its own Python process, because sherpa-onnx holds the global lock and froze the whole server, uploads included, for 27 s on a 58 s clip.
 - The same-speaker cut-off is 0.4 instead of sherpa-onnx's 0.5, because 0.5 merged two women's voices; 0.4 counts all five test recordings right. Tuned on text-to-speech voices only.
 - Action items keep who asked (assigned_by) next to who does it (owner), so a shop owner's instructions to staff read as "Rekha, asked by the owner".
+- Orders store quantities and prices exactly as said, and line totals, order totals and amounts due are computed in `app/orders.py`, because model arithmetic can be wrong and nobody should bill from it. A total is shown only when every line has a quantity and a price.
+- Amounts are shown in rupees, because every test recording and the brief's setting are in India; a currency field is the first change if that stops holding.
+- The chat's tool results now carry speaker names and who asked for each task, so questions like "What did the owner ask Rekha to do?" can be answered and cited.

@@ -1,6 +1,8 @@
-"""Turns one transcript into a title, a summary, named speakers, action items (who asked whom), meetings and people.
+"""Turns one transcript into a title, a summary, named speakers, action items (who asked whom), orders, meetings
+and people.
 The model returns segment ids and dates; this module checks every one before anything is stored."""
 
+import math
 import re
 from datetime import date, datetime, timedelta
 
@@ -35,6 +37,22 @@ class Person(BaseModel):
     role: str | None = Field(description="Role or company if the transcript says it, otherwise null")
 
 
+class OrderLine(BaseModel):
+    item: str = Field(description="What is ordered, short, such as 'blue cotton' or 'maroon silk saree'")
+    quantity: float | None = Field(description="How many or how much, as a number, or null if not said")
+    unit: str | None = Field(description="Unit as said, such as metres, pieces, boxes or kg; null for a plain count")
+    unit_price: float | None = Field(description="Price of one unit as a number, as said, or null")
+
+
+class Order(BaseModel):
+    customer: str | None = Field(description="Who is buying, by name if said, otherwise null")
+    lines: list[OrderLine]
+    advance: float | None = Field(description="Amount paid or promised up front, as a number, or null")
+    delivery_phrase: str | None = Field(description="The words used for the delivery day, exactly as said, or null")
+    delivery_date: str | None = Field(description="Delivery day as YYYY-MM-DD from the calendar, or null")
+    segment_id: int = Field(description="Id of the segment where the order is placed")
+
+
 class SpeakerName(BaseModel):
     speaker: int = Field(description="The number from a speaker label in the transcript, 1 for S1")
     name: str | None = Field(description="The speaker's name, only if the conversation shows it, otherwise null")
@@ -46,6 +64,7 @@ class Analysis(BaseModel):
     summary: str = Field(description="Two or three plain sentences: what was discussed and decided")
     speakers: list[SpeakerName]
     action_items: list[ActionItem]
+    orders: list[Order]
     meetings: list[Meeting]
     people: list[Person]
 
@@ -58,6 +77,7 @@ Rules:
 - In speakers, give a label a name only when the conversation shows it: someone is addressed by name and that label answers, or a speaker introduces themselves. Add a role (shop owner, customer, staff, vendor) only if it is clear. Otherwise leave them null.
 - For each action item, owner is who will do it and assigned_by is who asked for it. Use names from the speakers when known. assigned_by is null when the owner took it on themselves.
 - Resolve relative dates ("by Thursday", "next Tuesday", "the 9th", "tomorrow evening") with the calendar given, counting from the recording day. Keep the original words in the phrase field. If a day cannot be pinned down, the date is null.
+- Orders are goods or services someone actually orders or agrees to buy in the conversation, with quantities. Copy every number as said and never add up totals; the app does the arithmetic. A price mentioned without anything being ordered is not an order.
 - Meetings are calls, meetings, demos, interviews or other events at a given day or time, past or future.
 - Action items are things someone committed to or was asked to do.
 - People are everyone named in the conversation.
@@ -89,7 +109,7 @@ def analyse(recording_id: str) -> None:
         segments = [dict(row) for row in conn.execute(
             "SELECT id, start_ms, text, speaker FROM segments WHERE recording_id = ? ORDER BY start_ms", (recording_id,))]
     if not segments:
-        _store(recording_id, Analysis(title="", summary="No speech in this clip.", speakers=[], action_items=[], meetings=[], people=[]), {})
+        _store(recording_id, Analysis(title="", summary="No speech in this clip.", speakers=[], action_items=[], orders=[], meetings=[], people=[]), {})
         return
     result = llm.structured(SYSTEM, build_prompt(recording["recorded_at"], segments), Analysis)
     _store(recording_id, result, {segment["id"]: segment["start_ms"] for segment in segments})
@@ -99,13 +119,26 @@ def _store(recording_id: str, result: Analysis, starts: dict[int, int]) -> None:
     # Only ids from this recording's transcript become timestamps; anything else is dropped to null.
     said_at = starts.get
     with db.connect() as conn:
-        for table in ("action_items", "meetings", "people"):
+        for table in ("action_items", "orders", "meetings", "people"):  # order lines go with their order
             conn.execute(f"DELETE FROM {table} WHERE recording_id = ?", (recording_id,))
         conn.executemany(
             "INSERT INTO action_items (recording_id, owner, assigned_by, task, due_phrase, due_date, said_at_ms) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             [(recording_id, _text(item.owner), _text(item.assigned_by), item.task.strip(), _text(item.due_phrase),
               _valid(item.due_date, DATE_PATTERN), said_at(item.segment_id)) for item in result.action_items if item.task.strip()])
+        for order in result.orders:
+            lines = [line for line in order.lines if line.item.strip()]
+            if not lines:
+                continue
+            order_id = conn.execute(
+                "INSERT INTO orders (recording_id, customer, advance, delivery_phrase, delivery_date, said_at_ms) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (recording_id, _text(order.customer), _amount(order.advance), _text(order.delivery_phrase),
+                 _valid(order.delivery_date, DATE_PATTERN), said_at(order.segment_id))).lastrowid
+            conn.executemany(
+                "INSERT INTO order_lines (order_id, item, quantity, unit, unit_price) VALUES (?, ?, ?, ?, ?)",
+                [(order_id, line.item.strip(), _amount(line.quantity), _text(line.unit), _amount(line.unit_price))
+                 for line in lines])
         conn.executemany(
             "INSERT INTO meetings (recording_id, what, date_phrase, date, time, said_at_ms) VALUES (?, ?, ?, ?, ?, ?)",
             [(recording_id, meeting.what.strip(), _text(meeting.date_phrase), _valid(meeting.date, DATE_PATTERN),
@@ -124,6 +157,11 @@ def _store(recording_id: str, result: Analysis, starts: dict[int, int]) -> None:
 
 def _text(value: str | None) -> str | None:
     return value.strip() if value and value.strip() else None
+
+
+def _amount(value: float | None) -> float | None:
+    """A quantity or price the model read: kept only when it is a real, non-negative number."""
+    return value if value is not None and math.isfinite(value) and value >= 0 else None
 
 
 def _valid(value: str | None, pattern: re.Pattern) -> str | None:

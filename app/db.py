@@ -56,6 +56,25 @@ CREATE TRIGGER IF NOT EXISTS segments_fts_delete AFTER DELETE ON segments BEGIN
     INSERT INTO segments_fts (segments_fts, rowid, text) VALUES ('delete', old.id, old.text);
 END;
 
+CREATE TABLE IF NOT EXISTS orders (
+    id              INTEGER PRIMARY KEY,
+    recording_id    TEXT NOT NULL REFERENCES recordings (id) ON DELETE CASCADE,
+    customer        TEXT,
+    advance         REAL,
+    delivery_phrase TEXT,
+    delivery_date   TEXT,
+    said_at_ms      INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS order_lines (
+    id         INTEGER PRIMARY KEY,
+    order_id   INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    item       TEXT NOT NULL,
+    quantity   REAL,
+    unit       TEXT,
+    unit_price REAL
+);
+
 CREATE TABLE IF NOT EXISTS action_items (
     id           INTEGER PRIMARY KEY,
     recording_id TEXT NOT NULL REFERENCES recordings (id) ON DELETE CASCADE,

@@ -28,12 +28,13 @@ def search(conn: sqlite3.Connection, text: str, *, limit: int = 20, match_any: b
     if query is None:
         return []
     rows = conn.execute(
-        """SELECT s.id AS segment_id, s.recording_id, s.start_ms, s.end_ms, s.text,
+        """SELECT s.id AS segment_id, s.recording_id, s.start_ms, s.end_ms, s.text, s.speaker, sp.name AS speaker_name,
                   snippet(segments_fts, 0, ?, ?, '…', 14) AS snippet,
                   r.title, r.recorded_at, r.device_id
            FROM segments_fts
            JOIN segments s ON s.id = segments_fts.rowid
            JOIN recordings r ON r.id = s.recording_id
+           LEFT JOIN speakers sp ON sp.recording_id = s.recording_id AND sp.speaker = s.speaker
            WHERE segments_fts MATCH ?
              AND (? IS NULL OR substr(r.recorded_at, 1, 10) >= ?)
              AND (? IS NULL OR substr(r.recorded_at, 1, 10) <= ?)

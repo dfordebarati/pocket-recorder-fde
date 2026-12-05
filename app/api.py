@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from app import actions, agent, config, db, llm, search
+from app import actions, agent, config, db, llm, orders, search
 
 router = APIRouter(prefix="/api")
 
@@ -36,10 +36,12 @@ def get_recording(recording_id: str) -> dict:
                                 "WHERE recording_id = ? ORDER BY date IS NULL, date, time IS NULL, time, said_at_ms", (recording_id,)).fetchall()
         people = conn.execute("SELECT name, role FROM people WHERE recording_id = ? ORDER BY id",
                               (recording_id,)).fetchall()
+        recording_orders = orders.list_orders(conn, recording_id=recording_id)
         speakers = conn.execute("SELECT speaker, name, role, talk_ms FROM speakers WHERE recording_id = ? ORDER BY speaker",
                                 (recording_id,)).fetchall()
     return {**dict(row), "segments": rows(segments), "action_items": rows(action_items),
-            "meetings": rows(meetings), "people": rows(people), "speakers": rows(speakers)}
+            "meetings": rows(meetings), "people": rows(people), "speakers": rows(speakers),
+            "orders": recording_orders}
 
 
 def rows(result: list) -> list[dict]:
@@ -85,6 +87,13 @@ def chat(request: ChatRequest) -> dict:
         return agent.ask(question, [turn.model_dump() for turn in request.history])
     except llm.LLMError as error:
         raise HTTPException(502, str(error)) from error
+
+
+@router.get("/orders")
+def list_orders() -> dict:
+    with db.connect() as conn:
+        found = orders.list_orders(conn)
+    return {"orders": found, "summary": orders.summary(found)}
 
 
 @router.get("/saved")

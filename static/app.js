@@ -32,6 +32,7 @@ function route() {
   if (path === "/search") return { view: "search", q: params.get("q") ?? "" };
   if (path === "/ask") return { view: "ask" };
   if (path === "/saved") return { view: "saved" };
+  if (path === "/orders") return { view: "orders" };
   return { view: "list" };
 }
 
@@ -42,11 +43,13 @@ function render() {
   shell.dataset.view = current.view;
   document.getElementById("ask-link").toggleAttribute("aria-current", current.view === "ask");
   document.getElementById("saved-link").toggleAttribute("aria-current", current.view === "saved");
+  document.getElementById("orders-link").toggleAttribute("aria-current", current.view === "orders");
   renderList();
   if (current.view === "recording") openRecording(current.id, current.at);
   else if (current.view === "search") showSearch(current.q);
   else if (current.view === "ask") showAsk();
   else if (current.view === "saved") showSaved();
+  else if (current.view === "orders") showOrders();
   else showHome();
 }
 
@@ -215,6 +218,9 @@ function insights(recording) {
     block("actions-title", "Action items", list(recording.action_items, "Nobody committed to anything in this recording.",
       (item) => momentLine(recording.id, item.said_at_ms, item.task,
         [item.owner, item.assigned_by && `asked by ${item.assigned_by}`, dueText(item.due_phrase, item.due_date)]))),
+    ...(recording.orders.length
+      ? [block("orders-title", "Orders", el("div", { class: "orders" }, recording.orders.map((order) => orderView(order, false))))]
+      : []),
     block("meetings-title", "Meetings and dates", list(recording.meetings, "No meetings or dates were mentioned.",
       (meeting) => momentLine(recording.id, meeting.said_at_ms, meeting.what,
         [dueText(meeting.date_phrase, meeting.date, meeting.time)]))));
@@ -448,6 +454,51 @@ async function showSaved() {
     section("waiting-title", "Waiting for your Confirm", all.filter((item) => item.status === "proposed"), "Nothing is waiting."),
     section("calendar-title", "Calendar", saved.events.filter((item) => item.status === "confirmed"), "No confirmed events yet."),
     section("drafts-title", "Email drafts", saved.drafts.filter((item) => item.status === "confirmed"), "No confirmed drafts yet."));
+}
+
+/* Orders: the model copies quantities and prices as said; the server does every sum shown here */
+
+const MONEY = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+function orderView(order, withSource) {
+  const delivery = dueText(order.delivery_phrase, order.delivery_date);
+  const head = momentLine(order.recording_id, order.said_at_ms, order.customer || "Customer not named",
+    [withSource && order.title, delivery && `delivery ${delivery}`]);
+  const lines = el("ul", { class: "order-lines", role: "list" }, order.lines.map((line) => {
+    const amount = [line.quantity, line.unit].filter((part) => part !== null).join(" ");
+    const price = line.unit_price === null ? "price not said" : `${MONEY.format(line.unit_price)} each`;
+    return el("li", {}, el("span", {}, `${amount ? `${amount} ` : ""}${line.item}, ${price}`),
+      el("span", { class: "mono" }, line.total === null ? "" : MONEY.format(line.total)));
+  }));
+  const money = [
+    order.total === null ? "Total unknown: a quantity or price was not said" : `Total ${MONEY.format(order.total)}`,
+    order.advance !== null && `advance ${MONEY.format(order.advance)}`,
+    order.due !== null && `due ${MONEY.format(order.due)}`];
+  return el("div", { class: "order" }, head, lines, el("p", { class: "order-total" }, money.filter(Boolean).join(" · ")));
+}
+
+async function showOrders() {
+  reader.replaceChildren(el("p", { class: "muted" }, "Loading…"));
+  let board;
+  try {
+    board = await getJSON("/api/orders");
+  } catch (error) {
+    reader.replaceChildren(notice("Orders could not be loaded.", error.message));
+    return;
+  }
+  if (route().view !== "orders") return;
+  const { summary } = board;
+  const figures = [`${summary.orders} ${summary.orders === 1 ? "order" : "orders"}`, `${MONEY.format(summary.value)} ordered`,
+    `${MONEY.format(summary.advance)} advance`, `${MONEY.format(summary.due)} due`,
+    summary.unpriced && `${summary.unpriced} without a full price`];
+  reader.replaceChildren(
+    el("header", { class: "reader-head" },
+      el("p", { class: "back" }, el("a", { class: "back-link", href: "#/" }, "All recordings")),
+      el("h1", {}, "Orders"),
+      el("p", { class: "muted" }, summary.orders ? figures.filter(Boolean).join(" · ")
+        : "No orders yet. They appear when someone in a recording orders goods with quantities.")),
+    ...(board.orders.length ? [el("section", { class: "block", "aria-label": "Orders by delivery day" },
+      el("div", { class: "orders" }, board.orders.map((order) => orderView(order, true))))] : []));
 }
 
 /* Audio */

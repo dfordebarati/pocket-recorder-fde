@@ -4,7 +4,7 @@ and a final check that every cited source is real. A segment id counts only if t
 import re
 from datetime import datetime
 
-from app import actions, db, llm, search
+from app import actions, db, llm, orders, search
 
 NOT_FOUND = "I could not find that in your recordings."
 MAX_HISTORY = 6
@@ -55,6 +55,11 @@ TOOLS = [
     _tool("list_action_items",
           "Action items from every recording: owner, task, deadline and the segment where it was said.",
           {"owner": {"type": ["string", "null"], "description": "Only this person's items, or null for all"}}),
+    _tool("list_orders",
+          "Orders placed in the recordings: customer, items with quantity and unit price, advance and delivery day. "
+          "Line totals, order totals and amounts still due are worked out by the app; use them as given.",
+          {"customer": {"type": ["string", "null"],
+                        "description": "Only orders whose customer name contains this, or null for all"}}),
     _tool("list_schedule", "Meetings and dates mentioned in the recordings, plus calendar events the user confirmed.",
           {"date_from": NULLABLE_DATE, "date_to": NULLABLE_DATE}),
     _tool("propose_calendar_event",
@@ -114,7 +119,8 @@ def run_tool(name: str, arguments: dict, seen: set[int], proposals: list[dict] |
             hits = search.search(conn, arguments["query"], limit=12, match_any=True,
                                  date_from=arguments.get("date_from"), date_to=arguments.get("date_to"))
             seen.update(hit["segment_id"] for hit in hits)
-            return "\n".join(f"[{hit['segment_id']}] {_where(hit)}, at {_stamp(hit['start_ms'])}: {hit['text']}"
+            return "\n".join(f"[{hit['segment_id']}] {_where(hit)}, at {_stamp(hit['start_ms'])}, "
+                             f"{_speaker(hit['speaker'], hit['speaker_name'])}: {hit['text']}"
                              for hit in hits) or "No segment matches those words."
         if name == "list_recordings":
             rows = conn.execute("SELECT id, title, device_id, recorded_at, duration_ms, summary FROM recordings "
@@ -126,21 +132,28 @@ def run_tool(name: str, arguments: dict, seen: set[int], proposals: list[dict] |
                                      (arguments["recording_id"],)).fetchone()
             if recording is None:
                 raise ValueError("no recording has that id; use list_recordings")
-            segments = conn.execute("SELECT id, start_ms, text FROM segments WHERE recording_id = ? ORDER BY start_ms",
-                                    (recording["id"],)).fetchall()
+            segments = conn.execute(
+                """SELECT s.id, s.start_ms, s.text, s.speaker, sp.name AS speaker_name FROM segments s
+                   LEFT JOIN speakers sp ON sp.recording_id = s.recording_id AND sp.speaker = s.speaker
+                   WHERE s.recording_id = ? ORDER BY s.start_ms""", (recording["id"],)).fetchall()
             seen.update(segment["id"] for segment in segments)
-            lines = [f"[{segment['id']}] {_stamp(segment['start_ms'])} {segment['text']}" for segment in segments]
+            lines = [f"[{segment['id']}] {_stamp(segment['start_ms'])} {_speaker(segment['speaker'], segment['speaker_name'])}: "
+                     f"{segment['text']}" for segment in segments]
             return "\n".join([_where(recording), *lines]) if lines else f"{_where(recording)}: no speech."
         if name == "list_action_items":
             rows = conn.execute(
-                f"""SELECT a.owner, a.task, a.due_phrase, a.due_date, s.id AS segment_id, {_RECORDING_FIELDS}
+                f"""SELECT a.owner, a.assigned_by, a.task, a.due_phrase, a.due_date, s.id AS segment_id, {_RECORDING_FIELDS}
                     FROM action_items a JOIN recordings r ON r.id = a.recording_id
                     LEFT JOIN segments s ON s.recording_id = a.recording_id AND s.start_ms = a.said_at_ms
                     WHERE (? IS NULL OR lower(a.owner) = lower(?))
                     ORDER BY a.due_date IS NULL, a.due_date""", (arguments.get("owner"), arguments.get("owner"))).fetchall()
             return _cited_lines(rows, seen, lambda row: (
-                f"{row['owner'] or 'Owner not clear'}: {row['task']}"
+                f"{row['owner'] or 'Owner not clear'}{' (asked by ' + row['assigned_by'] + ')' if row['assigned_by'] else ''}: "
+                f"{row['task']}"
                 f"{_due(row['due_phrase'], row['due_date'])}")) or "No action items found."
+        if name == "list_orders":
+            return _cited_lines(orders.list_orders(conn, customer=arguments.get("customer")), seen,
+                                orders.describe) or "No orders found."
         if name == "list_schedule":
             rows = conn.execute(
                 f"""SELECT m.what, m.date_phrase, m.date, m.time, s.id AS segment_id, {_RECORDING_FIELDS}
@@ -201,6 +214,10 @@ def finalize(raw: dict, seen: set[int], proposals: list[dict] | None = None) -> 
 
 
 _RECORDING_FIELDS = "r.title, r.device_id, r.recorded_at"
+
+
+def _speaker(number: int | None, name: str | None) -> str:
+    return name or (f"Speaker {number}" if number else "speaker unknown")
 
 
 def _cited_lines(rows, seen: set[int], describe) -> str:

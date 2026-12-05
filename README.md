@@ -29,6 +29,7 @@ whose fields the brief fixes for both tracks.
 | L4 Ask | Answers with numbered sources, each opening the recording at that second | "When is the investor demo?" cites the team standup at 00:23 ([answers](docs/evidence/chat-answers.txt)) |
 | L5 Act | The chat proposes a calendar event or an email draft; it is saved only after Confirm and never sent | A proposed follow-up call appears on the Saved page only after Confirm ([screenshot](docs/evidence/saved.jpg)) |
 | Speakers | How many people talk, who said each line, each person's share of talk time, and who asked whom for each task | A shop role-play read by three different voices came out as 3 speakers, every line with the right one, and "Rekha, please cut 20 meters of the blue cotton ... by Friday evening" became Rekha's task, asked by the owner, due 4 Dec |
+| Orders | Customer, items, quantity, unit price, advance and delivery day for each order said aloud, with line totals, order total and amount due worked out in code; an Orders page across all recordings | The shop role-play came out as 20 m of blue cotton at 240 (4,800) plus 3 saris at 4,500 (13,500), total 18,300, advance 5,000, due 13,300; the chat answers "How much does Sunita still owe?" with 13,300 and the moment she ordered |
 | L6 Honest and live | "I could not find that in your recordings." when there is no source; new uploads appear without a reload | The office wifi password question returns no sources; a live upload showed in the list after 4.5 s |
 
 All of this was tested on mock meetings spoken by Windows text to speech
@@ -49,6 +50,9 @@ All of this was tested on mock meetings spoken by Windows text to speech
 - **Speakers come from the voices.** sherpa-onnx groups the audio by voice print on the CPU, so the app counts
   people without guessing from the text; the model then names a speaker only when the conversation shows the name,
   and records who asked for each task as well as who will do it.
+- **The model copies numbers; the app does the sums.** Quantities and prices are stored as said, and every
+  total is worked out in code, because a shop cannot bill from a model's arithmetic. A missing price leaves the
+  total blank instead of showing a partial sum.
 - **Nothing is sent.** Calendar events and email drafts are stored as proposals and become saved only through
   the Confirm button. The app has no mail-sending code, and a test checks the source for it.
 

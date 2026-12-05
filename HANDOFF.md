@@ -22,6 +22,10 @@
 - Done: speakers. sherpa-onnx finds who spoke when (its own process, so the server never freezes), each line
   shows its speaker, the dashboard shows each person's talk share, and action items say who asked. A shop role-play
   with three voices came out right (docs/NOTES.md). Models: scripts/get-speaker-models.ps1.
+- Done: the recorder is connected. Clips from the hardware (device rec-01) arrive over the venue Wi-Fi and show
+  2 named speakers and tasks with who asked.
+- Done: orders. Customer, items, quantities, prices, advance and delivery are pulled out; totals and dues are
+  computed in code; Orders page at #/orders; chat tool list_orders.
 - Next: the teammate's recorder posting to http://192.168.1.49:8000/upload on the same Wi-Fi, then make the repo public.
 - Known gaps: see the README. Also `static/app.js` is the biggest file and could split the Ask and Saved views out.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.
