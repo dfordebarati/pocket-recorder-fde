@@ -9,4 +9,13 @@ One line per real choice: what, why, what was rejected.
 - The same device_id + recorded_at uploaded twice returns the first id and stores nothing new, so a recorder retry cannot create duplicates.
 - Dashboard as static HTML, CSS and vanilla JS over a JSON API, polled every few seconds: no build step, and new uploads appear without a reload. Rejected Pico.css: it looks like a template.
 - Agent proposals (calendar event, email draft) are stored with status proposed and only become real after Confirm.
-- LLM provider: pending the organisers' answer on using the provided Claude key inside the app. Fallback is Gemini with my own key.
+- Recording id is device_id plus the local start time with ':' turned into '-' and no offset (`rec-01_2026-11-05T14-32-10`), exactly the contract's example.
+- `recorded_at` without a time zone gets 400: a guessed zone could move a meeting by hours. `device_id` must match `[A-Za-z0-9._-]{1,64}` because it becomes part of a file name.
+- Empty `battery_pct` is stored as NULL; a missing `duration_ms` is measured from the audio by the worker.
+- Search is an FTS5 external-content table over segments, kept in step by triggers, with porter stemming so "promised" finds "promise".
+- One worker thread polls every 2 s. Status runs queued, transcribing, analysing, then ready, or failed with the error saved. Jobs cut off by a restart go back to queued.
+- Relative dates: the analysis prompt carries a 14-day calendar starting at `recorded_at`, so "by Thursday" is a lookup, not date arithmetic. The original phrase is kept next to the resolved date.
+- Citations: tool results carry segment ids and the model cites those ids. The server drops any id not returned in that turn, and an answer left with no valid source is shown as not found in the recordings.
+- Agent tools: search_transcripts, get_recording, list_action_items, list_schedule (meetings mentioned plus confirmed events), create_calendar_event and draft_email. The last two only create proposed rows.
+- Tests point config at a temp folder per test, never start the worker and never call the model.
+- LLM: Claude through the API key Vyohm provided for the day, so answers do not depend on a free tier's rate limits. Only `app/llm.py` knows the provider; Gemini with my own key is the fallback.
