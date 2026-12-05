@@ -19,7 +19,7 @@ def test_only_sources_the_tools_returned_survive(client):
 
 def test_an_answer_without_a_real_source_is_not_found(client):
     raw = {"found": True, "answer": "Your wifi password is hunter2 [77].", "segment_ids": [77]}
-    assert agent.finalize(raw, set()) == {"found": False, "answer": agent.NOT_FOUND, "sources": []}
+    assert agent.finalize(raw, set()) == {"found": False, "answer": agent.NOT_FOUND, "sources": [], "proposals": []}
     assert agent.finalize({"found": False, "answer": "Not there.", "segment_ids": []}, {1})["answer"] == agent.NOT_FOUND
 
 
@@ -52,3 +52,17 @@ def test_chat_needs_a_key(client, monkeypatch):
     monkeypatch.setattr(config, "LLM_ENABLED", False)
     assert client.post("/api/chat", json={"question": "Anything?"}).status_code == 503
     assert client.post("/api/chat", json={"question": "  "}).status_code == 400
+
+
+def test_old_citation_numbers_are_not_sent_back(monkeypatch):
+    sent = {}
+
+    def fake_model(system, messages, tools, execute, schema, **_):
+        sent["messages"] = messages
+        return {"found": False, "answer": "", "segment_ids": []}
+
+    monkeypatch.setattr(llm, "run_tools", fake_model)
+    agent.ask("And the dry run?", [{"role": "user", "text": "When is the demo?"},
+                                   {"role": "assistant", "text": "On 10 December [1] at 11am [2]."}])
+    assert [message["content"] for message in sent["messages"]] == \
+        ["When is the demo?", "On 10 December  at 11am .", "And the dry run?"]

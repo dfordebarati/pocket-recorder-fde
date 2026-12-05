@@ -79,7 +79,9 @@ button, a, input { touch-action: manipulation; }
 
 .rail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 8px; }
 .brand { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
-.ask-link[aria-current] { background: var(--accent); color: var(--accent-ink); }
+.rail-nav { display: flex; gap: 6px; }
+.pill.nav-link { padding: 0 18px; background: var(--paper); color: var(--ink); }
+.pill.nav-link[aria-current] { background: var(--ink); color: var(--paper); }
 
 .search input {
   width: 100%;
@@ -255,6 +257,20 @@ mark { padding: 0 2px; border-radius: 4px; background: var(--accent-tint); color
 .ask-form input { height: 44px; min-width: 0; padding: 0 18px; border: 0; border-radius: 999px; background: var(--paper); }
 .ask-form input::placeholder { color: var(--ink-muted); }
 
+/* Proposals */
+
+.proposals { display: grid; gap: 12px; margin-top: 18px; }
+.block .proposals { margin-top: 0; }
+.proposal { display: grid; gap: 6px; justify-items: start; padding: 18px 20px; border-radius: 20px; background: var(--ground); }
+.proposal p { margin: 0; }
+.proposal-kind { color: var(--ink-muted); font-size: 13px; font-weight: 600; }
+.proposal-title { font-size: 18px; font-weight: 620; }
+.proposal-body { white-space: pre-wrap; }
+.proposal-note { margin-top: 4px !important; color: var(--ink-muted); }
+.proposal.is-confirmed .proposal-note { color: var(--ink); font-weight: 560; }
+.proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.proposal .pill.quiet { background: var(--paper); }
+
 /* Phones: one column, the list or the open recording */
 
 @media (max-width: 899px) {
@@ -263,7 +279,7 @@ mark { padding: 0 2px; border-radius: 4px; background: var(--accent-tint); color
   .recording-list, .reader { overflow: visible; }
   .reader { min-height: 100dvh; padding: 16px 20px 72px; }
   .shell[data-view="list"] .reader { display: none; }
-  .shell[data-view="recording"] .rail, .shell[data-view="ask"] .rail { display: none; }
+  .shell[data-view="recording"] .rail, .shell[data-view="ask"] .rail, .shell[data-view="saved"] .rail { display: none; }
   .shell[data-view="search"] .recording-list { display: none; }
   .back { display: block; }
   .player { padding-right: 14px; gap: 10px; }

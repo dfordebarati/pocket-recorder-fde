@@ -28,6 +28,12 @@
 - **The chat said "you (Ananya)" when asked "what did I promise Ravi".**
   Cause: nothing told the model that the founder's name is unknown, so it took the speaker Ravi greeted to be the user.
   Fix: one line in the chat instructions; the same question now answers that Ravi addressed Ananya and it cannot tell if that was the user.
+- **The second chat question apologised for citations in the first answer.**
+  Cause: the earlier answer went back to the model with its renumbered [1] [2] marks, which it took to be segment ids.
+  Fix: strip citation marks from history before sending it; a test covers it.
+- **Both nav buttons showed as selected.**
+  Cause: the base `.pill` rule sits later in the stylesheet and overrode the nav colour.
+  Fix: a more specific selector, `.pill.nav-link`.
 
 ## Known gaps
 - Sample recordings from Vyohm are not in the repo yet; tests so far use spoken mock meetings made by

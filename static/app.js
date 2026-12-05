@@ -31,6 +31,7 @@ function route() {
   }
   if (path === "/search") return { view: "search", q: params.get("q") ?? "" };
   if (path === "/ask") return { view: "ask" };
+  if (path === "/saved") return { view: "saved" };
   return { view: "list" };
 }
 
@@ -40,10 +41,12 @@ function render() {
   const current = route();
   shell.dataset.view = current.view;
   document.getElementById("ask-link").toggleAttribute("aria-current", current.view === "ask");
+  document.getElementById("saved-link").toggleAttribute("aria-current", current.view === "saved");
   renderList();
   if (current.view === "recording") openRecording(current.id, current.at);
   else if (current.view === "search") showSearch(current.q);
   else if (current.view === "ask") showAsk();
+  else if (current.view === "saved") showSaved();
   else showHome();
 }
 
@@ -320,7 +323,7 @@ async function ask(text) {
       body: JSON.stringify({ question, history }) });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.detail || `${response.status} ${response.statusText}`);
-    Object.assign(turn, { answer: body.answer, sources: body.sources, found: body.found });
+    Object.assign(turn, { answer: body.answer, sources: body.sources, found: body.found, proposals: body.proposals ?? [] });
   } catch (error) {
     turn.error = `Could not answer: ${error.message}`;
   }
@@ -344,7 +347,8 @@ function chatTurn(turn) {
             el("span", { class: "stamp mono" }, `[${index + 1}]`),
             el("span", { class: "words" }, `“${source.text}”`,
               el("span", { class: "line-meta" }, `${titleOf(source)} · ${dayLabel(date)}, ${time} · at ${stamp(source.start_ms)}`))));
-        }))];
+        })),
+      turn.proposals.length > 0 && el("div", { class: "proposals" }, turn.proposals.map(proposalCard))];
   }
   return el("li", { class: "turn" }, el("p", { class: "question" }, turn.question), reply);
 }
@@ -358,6 +362,76 @@ function citeLinks(answer, sources) {
           "aria-label": `Source ${part.slice(1, -1)}` }, part)
       : part;
   });
+}
+
+/* Proposals: a calendar event or an email draft becomes saved only when Confirm is pressed */
+
+const STATUS_NOTE = {
+  events: { proposed: "Waiting for your Confirm.", confirmed: "Saved to your calendar here. Nobody was invited or emailed.", cancelled: "Cancelled." },
+  drafts: { proposed: "Waiting for your Confirm.", confirmed: "Saved as a draft. It has not been sent.", cancelled: "Cancelled." },
+};
+
+function proposalCard(item) {
+  const isEvent = item.kind === "events";
+  const details = isEvent
+    ? [el("p", { class: "proposal-title" }, item.title),
+       el("p", {}, eventTime(item.start_at, item.end_at)),
+       item.attendees && el("p", { class: "muted" }, `With ${item.attendees}`)]
+    : [el("p", { class: "proposal-title" }, item.subject),
+       el("p", { class: "muted" }, `To ${item.to_address}`),
+       el("p", { class: "proposal-body" }, item.body)];
+  const button = (label, action, quiet) => el("button", { class: `pill${quiet ? " quiet" : " play"}`, type: "button",
+    onclick: (event) => press(item, action, event.currentTarget.closest(".proposal")) }, label);
+  const buttons = item.status === "proposed" ? [button("Confirm", "confirm"), button("Cancel", "cancel", true)]
+    : item.status === "confirmed" ? [button("Remove", "cancel", true)] : [];
+  return el("article", { class: `proposal is-${item.status}`, "aria-label": isEvent ? "Calendar event" : "Email draft" },
+    el("p", { class: "proposal-kind" }, isEvent ? "Calendar event" : "Email draft"),
+    ...details,
+    el("p", { class: "proposal-note", role: "status" }, STATUS_NOTE[item.kind][item.status]),
+    buttons.length > 0 && el("div", { class: "proposal-actions" }, buttons));
+}
+
+async function press(item, action, card) {
+  card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+  try {
+    const response = await fetch(`/api/${item.kind}/${item.id}/${action}`, { method: "POST" });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.detail || response.statusText);
+    Object.assign(item, body);
+    card.replaceWith(proposalCard(item));
+  } catch (error) {
+    card.querySelectorAll("button").forEach((button) => { button.disabled = false; });
+    card.querySelector(".proposal-note").textContent = `That did not work: ${error.message}`;
+  }
+}
+
+function eventTime(startAt, endAt) {
+  const [date, start] = startAt.split("T");
+  return `${dayLabel(date)}, ${start} to ${endAt.split("T")[1]}`;
+}
+
+async function showSaved() {
+  reader.replaceChildren(el("p", { class: "muted" }, "Loading…"));
+  let saved;
+  try {
+    saved = await getJSON("/api/saved");
+  } catch (error) {
+    reader.replaceChildren(notice("Saved items could not be loaded.", error.message));
+    return;
+  }
+  if (route().view !== "saved") return;
+  const all = [...saved.events, ...saved.drafts];
+  const section = (id, title, items, empty) => el("section", { class: "block", "aria-labelledby": id },
+    el("h2", { id }, title),
+    items.length ? el("div", { class: "proposals" }, items.map(proposalCard)) : el("p", { class: "muted" }, empty));
+  reader.replaceChildren(
+    el("header", { class: "reader-head" },
+      el("p", { class: "back" }, el("a", { class: "back-link", href: "#/" }, "All recordings")),
+      el("h1", {}, "Calendar and drafts"),
+      el("p", { class: "muted" }, "The Ask page can propose an event or an email. Only what you confirm is kept, and nothing here is ever sent.")),
+    section("waiting-title", "Waiting for your Confirm", all.filter((item) => item.status === "proposed"), "Nothing is waiting."),
+    section("calendar-title", "Calendar", saved.events.filter((item) => item.status === "confirmed"), "No confirmed events yet."),
+    section("drafts-title", "Email drafts", saved.drafts.filter((item) => item.status === "confirmed"), "No confirmed drafts yet."));
 }
 
 /* Audio */

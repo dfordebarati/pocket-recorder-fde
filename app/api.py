@@ -1,11 +1,11 @@
 """JSON API for the dashboard: the recording list, one recording with its transcript and insights,
-its audio file, full-text search, and the chat that answers from the recordings."""
+its audio file, full-text search, the chat, and the Confirm or Cancel buttons for what the chat proposes."""
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from app import agent, config, db, llm, search
+from app import actions, agent, config, db, llm, search
 
 router = APIRouter(prefix="/api")
 
@@ -82,3 +82,19 @@ def chat(request: ChatRequest) -> dict:
         return agent.ask(question, [turn.model_dump() for turn in request.history])
     except llm.LLMError as error:
         raise HTTPException(502, str(error)) from error
+
+
+@router.get("/saved")
+def saved_items() -> dict:
+    with db.connect() as conn:
+        return actions.saved(conn)
+
+
+@router.post("/{kind}/{item_id}/{action}")
+def press(kind: str, item_id: int, action: str) -> dict:
+    """The Confirm and Cancel buttons. Confirm is the only way a proposal becomes a saved event or draft."""
+    try:
+        with db.connect() as conn:
+            return actions.move(conn, kind, item_id, action)
+    except actions.ActionError as error:
+        raise HTTPException(404 if str(error) == "not found" else 400, str(error)) from error

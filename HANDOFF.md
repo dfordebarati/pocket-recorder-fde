@@ -11,7 +11,10 @@
 - Done: slice 4. The Ask view (`#/ask`) sends questions to `app/agent.py`, which searches with read-only tools and
   answers with numbered sources that open the recording at that second. Anything without a real source becomes
   "I could not find that in your recordings." 15 tests pass. Sample answers in docs/evidence/chat-answers.txt.
-- Next: slice 5, calendar event and email draft proposals that are saved only after Confirm.
+- Done: slice 5. The chat can propose a calendar event or an email draft (`app/actions.py`). Each is stored as proposed,
+  shown with Confirm and Cancel, and listed on the Saved page (`#/saved`) once confirmed. The app has no code that
+  sends mail; a test checks for it. 24 tests pass.
+- Next: slice 6, README, evidence, final check, the teammate's recorder posting here, then make the repo public.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.
   A second Vyohm key also works; ask which one Vyohm wants the app to use.
 - Run: `.venv\Scripts\python -m app`, then `.venv\Scripts\python -m app.ingest data\mock-recordings\manifest.json`.

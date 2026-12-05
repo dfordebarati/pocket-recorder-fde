@@ -29,3 +29,7 @@ One line per real choice: what, why, what was rejected.
 - Chat history is sent back as plain question and answer text, at most six turns, so each question stays cheap and no earlier tool output can be cited again.
 - The chat's final reply is JSON (found, answer, segment_ids) through structured output, so the server never has to guess where the sources are.
 - The model is told the transcripts have no speaker labels, so it says who spoke only when the transcript shows it instead of assuming the founder's name.
+- Proposals keep their own status (proposed, confirmed, cancelled). Confirm moves only proposed to confirmed; Cancel works on either. The Saved page shows what waits and what was kept; cancelled items disappear.
+- Events and drafts stay inside this app. Sending to a real calendar or mailbox needs the owner's account, so the brief's "never send" rule is kept by having no sending code at all; a test checks the source for it.
+- An event without an end time gets 30 minutes. Bad dates or times are refused back to the model, which then corrects them or asks.
+- Earlier chat answers go back to the model without their [1] [2] numbers, because it read them as segment ids and tried to correct citations that were already right.
