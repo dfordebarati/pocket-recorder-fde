@@ -1,0 +1,9 @@
+fastapi==0.165.1
+uvicorn==0.55.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
+faster-whisper==1.2.1
+# faster-whisper 1.2.1 passes metadata_errors to av.open(), which av 19 removed
+av==18.1.1
+pytest==9.2.0
+httpx==0.29.0

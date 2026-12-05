@@ -1,0 +1,7 @@
+﻿tests/test_upload.py::test_saves_clip_and_answers_with_contract_id PASSED [ 16%]
+tests/test_upload.py::test_empty_battery_is_stored_as_null_and_a_number_as_a_number PASSED [ 33%]
+tests/test_upload.py::test_repeat_upload_returns_same_id_and_stores_nothing_new PASSED [ 50%]
+tests/test_upload.py::test_missing_audio_is_400 PASSED                   [ 66%]
+tests/test_upload.py::test_start_time_without_zone_is_400 PASSED         [ 83%]
+tests/test_upload.py::test_device_id_cannot_reach_outside_the_audio_folder PASSED [100%]
+============================== 6 passed in 0.28s ==============================

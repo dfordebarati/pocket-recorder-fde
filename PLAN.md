@@ -20,7 +20,7 @@ due_date, said_at_ms, done) · meetings(what, date_phrase, date, time, said_at_m
 calendar_events and email_drafts, each with status proposed, confirmed or cancelled.
 
 **Slices** (times assume a 16:15 demo; shift once confirmed)
-1. 13:00 L1 + upload. Accept: every sample has segments; the brief's curl gets 201, a repeat gets the same id, no audio gets 400.
+1. 13:00 L1 + upload (done 13:25). Accept: every sample has segments; the brief's curl gets 201, a repeat gets the same id, no audio gets 400.
 2. 13:40 L2 dashboard. Accept: list by day, clicking a line seeks the audio, search finds a phrase, a new upload appears without reload.
 3. 14:15 L3 insights. Accept: each recording shows summary, action items with phrase and resolved date, meetings, people.
 4. 14:45 L4 + honesty. Accept: a sample question gets "Title · date · at mm:ss"; a question with no answer says so.

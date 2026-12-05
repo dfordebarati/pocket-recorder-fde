@@ -1,0 +1,6 @@
+﻿POST /upload with the brief's fields (1), the same request again as a recorder retry (2), no audio (3), and a start time without a zone (4). Server on localhost:8000, 2026-12-05 13:23.
+
+1) {"id":"rec-02_2026-12-05T13-30-00","status":"saved"}  HTTP 201
+2) {"id":"rec-02_2026-12-05T13-30-00","status":"saved"}  HTTP 201
+3) {"detail":"missing 'audio' file"}  HTTP 400
+4) {"detail":"recorded_at needs a time zone, like 2026-11-05T14:32:10+05:30"}  HTTP 400

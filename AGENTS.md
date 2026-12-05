@@ -23,6 +23,7 @@ that are answered with sources. The full brief is in `docs-private/brief.html` (
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 copy .env.example .env                                      # then fill in the key
+powershell -ExecutionPolicy Bypass -File scripts\make-mock-recordings.ps1   # spoken test meetings
 .venv\Scripts\python -m app.ingest sample-recordings\manifest.json
 .venv\Scripts\python -m app                                 # dashboard on http://localhost:8000
 .venv\Scripts\python -m pytest
