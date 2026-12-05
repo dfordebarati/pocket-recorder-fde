@@ -28,7 +28,7 @@ One line per real choice: what, why, what was rejected.
 - Chat runs its own tool loop on the Messages API (`llm.run_tools`) instead of a hosted agent service: the data is a SQLite file on this laptop, the tools are five SQL queries, and the loop has to record which segment ids each question's tools returned so citations can be checked.
 - Chat history is sent back as plain question and answer text, at most six turns, so each question stays cheap and no earlier tool output can be cited again.
 - The chat's final reply is JSON (found, answer, segment_ids) through structured output, so the server never has to guess where the sources are.
-- The model is told the transcripts have no speaker labels, so it says who spoke only when the transcript shows it instead of assuming the founder's name.
+- The model sees each line's speaker number and names a speaker only when the conversation shows the name, instead of assuming the founder's name.
 - Proposals keep their own status (proposed, confirmed, cancelled). Confirm moves only proposed to confirmed; Cancel works on either. The Saved page shows what waits and what was kept; cancelled items disappear.
 - Events and drafts stay inside this app. Sending to a real calendar or mailbox needs the owner's account, so the brief's "never send" rule is kept by having no sending code at all; a test checks the source for it.
 - An event without an end time gets 30 minutes. Bad dates or times are refused back to the model, which then corrects them or asks.
@@ -43,3 +43,4 @@ One line per real choice: what, why, what was rejected.
 - Orders store quantities and prices exactly as said, and line totals, order totals and amounts due are computed in `app/orders.py`, because model arithmetic can be wrong and nobody should bill from it. A total is shown only when every line has a quantity and a price.
 - Amounts are shown in rupees, because every test recording and the brief's setting are in India; a currency field is the first change if that stops holding.
 - The chat's tool results now carry speaker names and who asked for each task, so questions like "What did the owner ask Rekha to do?" can be answered and cited.
+- Names Whisper should expect come from `WHISPER_HOTWORDS` in `.env`, because without them it wrote "Mohan ji" as "Moenji" and "Sangeet" as "Sunghee". Each team sets its own names; none are in the code.

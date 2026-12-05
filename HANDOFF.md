@@ -26,7 +26,9 @@
   2 named speakers and tasks with who asked.
 - Done: orders. Customer, items, quantities, prices, advance and delivery are pulled out; totals and dues are
   computed in code; Orders page at #/orders; chat tool list_orders.
-- Next: the teammate's recorder posting to http://192.168.1.49:8000/upload on the same Wi-Fi, then make the repo public.
+- Done: name hints. `WHISPER_HOTWORDS` in `.env` lists names Whisper should expect; the shop clip now reads
+  "Sangeet Textiles" and "Mohan ji".
+- Next: make the repo public at the end of the day.
 - Known gaps: see the README. Also `static/app.js` is the biggest file and could split the Ask and Saved views out.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.
   A second Vyohm key also works; ask which one Vyohm wants the app to use.

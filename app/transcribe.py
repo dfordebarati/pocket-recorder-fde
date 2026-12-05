@@ -28,7 +28,7 @@ def transcribe(path: Path) -> tuple[list[Segment], int]:
     # vad_filter skips silence, which stops Whisper inventing words in quiet stretches;
     # segment times still refer to the original audio.
     segments, info = _model().transcribe(str(path), language=config.WHISPER_LANGUAGE,
-                                         vad_filter=True, beam_size=5)
+                                         vad_filter=True, beam_size=5, hotwords=config.WHISPER_HOTWORDS)
     result = [
         Segment(round(s.start * 1000), round(s.end * 1000), s.text.strip())
         for s in segments

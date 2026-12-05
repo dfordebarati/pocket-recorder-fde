@@ -32,3 +32,4 @@ quota (settle before slice 3) · sample files not here yet (spoken test clips un
 firewall blocking port 8000 for the recorder.
 - Speakers and who asked whom: done 16:26 (after the checkpoint feedback asked for more than transcripts).
 - Orders with totals in code, Orders page, chat knows speakers and orders: done 16:40.
+- Name hints for Whisper from `.env`: done 16:55.

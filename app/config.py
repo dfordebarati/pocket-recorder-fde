@@ -23,6 +23,8 @@ RUN_WORKER = os.getenv("RUN_WORKER", "1") == "1"
 
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 WHISPER_LANGUAGE = os.getenv("WHISPER_LANGUAGE", "en") or None
+# Names and words Whisper should expect, comma separated. Without them it heard "Mohan ji" as "Moenji".
+WHISPER_HOTWORDS = os.getenv("WHISPER_HOTWORDS", "") or None
 
 MAX_AUDIO_BYTES = 50 * 1024 * 1024
 
