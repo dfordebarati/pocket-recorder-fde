@@ -2,6 +2,7 @@
 the worker transcribes it afterwards, so the recorder never waits on speech to text."""
 
 import io
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -9,6 +10,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from app import db, recordings
 
 router = APIRouter()
+log = logging.getLogger("upload")
 
 TextField = Annotated[str | None, Form()]
 
@@ -24,6 +26,7 @@ def upload(
     # Every field is optional here so a broken request gets a 400 that names the field,
     # instead of FastAPI's generic 422.
     if not audio:
+        log.warning("refused upload from %s: no audio part", device_id)
         raise HTTPException(400, "missing 'audio' file")
     if isinstance(audio, str):
         stream, filename = io.BytesIO(_part_bytes(audio)), None
@@ -34,6 +37,9 @@ def upload(
         with db.connect() as conn:
             recordings.save(conn, clip, stream, filename, source="upload")
     except recordings.InvalidClip as problem:
+        # Logged so a refused clip from the recorder can be diagnosed from the server window.
+        log.warning("refused upload from %s (recorded_at=%r, duration_ms=%r): %s",
+                    device_id, recorded_at, duration_ms, problem)
         raise HTTPException(400, str(problem)) from None
     return {"id": clip.id, "status": "saved"}
 
