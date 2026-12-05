@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# local data: audio, database, downloaded speech models
+data/
+models/
+sample-recordings/
+manifest.json
+*.wav
+*.mp3
+*.m4a
+
+# private notes and local tool settings
+docs-private/
+.claude/
+.vscode/

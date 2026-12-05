@@ -1,0 +1,12 @@
+# Decisions
+
+One line per real choice: what, why, what was rejected.
+
+- Python + FastAPI over Node: the brief suggests it and faster-whisper runs natively in Python, so one process serves upload, worker and dashboard. Rejected Next.js: speech to text in Node needs a second runtime or a hosted service.
+- SQLite + FTS5 over Postgres or a vector store: one file, no server, ranked keyword search built in. The corpus is a handful of meetings.
+- faster-whisper small, int8, on CPU over hosted speech APIs: free, local, returns segment timestamps, and the audio never leaves the laptop. Base is the fallback if small is too slow.
+- `POST /upload` saves the file and answers 201 at once; a background worker transcribes afterwards, so the recorder never waits on Whisper.
+- The same device_id + recorded_at uploaded twice returns the first id and stores nothing new, so a recorder retry cannot create duplicates.
+- Dashboard as static HTML, CSS and vanilla JS over a JSON API, polled every few seconds: no build step, and new uploads appear without a reload. Rejected Pico.css: it looks like a template.
+- Agent proposals (calendar event, email draft) are stored with status proposed and only become real after Confirm.
+- LLM provider: pending the organisers' answer on using the provided Claude key inside the app. Fallback is Gemini with my own key.
