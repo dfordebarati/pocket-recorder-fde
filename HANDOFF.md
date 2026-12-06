@@ -28,7 +28,11 @@
   computed in code; Orders page at #/orders; chat tool list_orders.
 - Done: name hints. `WHISPER_HOTWORDS` in `.env` lists names Whisper should expect; the shop clip now reads
   "Sangeet Textiles" and "Mohan ji".
-- Next: make the repo public at the end of the day.
+- Done: Open in Gmail on confirmed drafts, the Ask box no longer hides Confirm, refused uploads are logged,
+  and re-runs replace an upload's old title. README updated with recorder results and new screenshots.
+- Recorder issue (firmware, not this repo): 30 s clips arrive with 0 bytes and get a 400, and the device
+  re-sends the refused clip every 15 to 25 s. Clips up to 13 s work. See README Known gaps.
+- Next: make the repo public when Debarati says yes.
 - Known gaps: see the README. Also `static/app.js` is the biggest file and could split the Ask and Saved views out.
 - Keys: the Vyohm key is for the app's data processing only, in `.env`.
   A second Vyohm key also works; ask which one Vyohm wants the app to use.

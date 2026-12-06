@@ -56,8 +56,18 @@
   treats anything but 201 as a reason to retry, so it would have retried forever. Fix: accept that part as
   text and turn it back into the exact bytes; a test checks the stored file matches byte for byte.
 
+- **Recorder clips stopped arriving during the demo.**
+  The server log showed only `400 Bad Request` from the recorder's address, so I added a log line with the
+  reason. It read "audio must be between 1 byte and 50 MB" for a clip with duration_ms 30000: the audio part
+  arrived empty. Every clip up to 13 s (430 KB) had worked. Suspected cause: the recorder builds the whole
+  clip in memory and runs out at about 960 KB. Not fixed here; it needs a firmware change (send in pieces).
+  The device re-sent that clip every 15 to 25 s, so newer clips waited behind it.
+- **A re-run kept an old title.**
+  After name hints the transcript said "wiring photo", but the title stayed "Firing photo and dashboard link",
+  because the title was only written when empty (to keep sample file names). Fix: only samples keep their
+  title; a test re-runs an upload and checks the new title.
+
 ## Known gaps
-- Sample recordings from Vyohm are not in the repo yet; tests so far use spoken mock meetings made by
-  `scripts/make-mock-recordings.ps1` (Windows text to speech, no real voices).
-- The transcript has no speaker labels, so an owner is named only when the conversation makes it clear
-  (for example, Ananya is greeted and the next line answers). Otherwise the owner is left empty.
+- Sample recordings from Vyohm never arrived; tests use spoken mock meetings made by
+  `scripts/make-mock-recordings.ps1` (Windows text to speech) and short clips from the recorder.
+- Speaker names come only from the conversation, so a speaker who is never named stays "Speaker 2".

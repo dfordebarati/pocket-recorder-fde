@@ -44,3 +44,7 @@ One line per real choice: what, why, what was rejected.
 - Amounts are shown in rupees, because every test recording and the brief's setting are in India; a currency field is the first change if that stops holding.
 - The chat's tool results now carry speaker names and who asked for each task, so questions like "What did the owner ask Rekha to do?" can be answered and cited.
 - Names Whisper should expect come from `WHISPER_HOTWORDS` in `.env`, because without them it wrote "Mohan ji" as "Moenji" and "Sangeet" as "Sunghee". Each team sets its own names; none are in the code.
+- A confirmed email draft gets an Open in Gmail link that fills in Gmail's compose window; the owner presses Send. The server still has no sending code, so the brief's never-send rule holds, and the To field is filled only when the draft names an address.
+- The Ask box sits on a solid strip pinned to the bottom of the page, because a plain sticky form stopped short of the page's bottom padding and hid the Confirm buttons.
+- Refused uploads are logged with the device, start time, length and reason, because the recorder only sees a status code and the 400 for its empty 30 s clips was invisible without it.
+- A recorder upload's title is replaced each time the model re-runs; only a sample's file-name title is kept, because a re-run after a better transcript kept the old "Firing photo" title.
