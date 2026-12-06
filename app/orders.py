@@ -30,11 +30,21 @@ def list_orders(conn: sqlite3.Connection, *, recording_id: str | None = None, cu
 def priced(order: dict, lines: list[dict]) -> dict:
     """Adds line totals, the order total and the amount due. A total is given only when every line has
     both a quantity and a price; a partial sum would look like the whole bill."""
-    lines = [{**line, "total": _times(line["quantity"], line["unit_price"])} for line in lines]
+    lines = [{**line, "total": _times(line["quantity"], line["unit_price"]), "label": _label(line)} for line in lines]
     total = round(sum(line["total"] for line in lines), 2) \
         if lines and all(line["total"] is not None for line in lines) else None
     due = round(total - (order["advance"] or 0), 2) if total is not None else None
     return {**order, "lines": lines, "total": total, "due": due}
+
+
+def _label(line: dict) -> str:
+    """How a line reads: "20 metres blue cotton". The unit is left out when the item already says it,
+    so a unit of "boxes" on "packaging boxes" reads "2000 packaging boxes", not "2000 boxes packaging boxes"."""
+    unit = line["unit"]
+    if unit and unit.strip().lower() in line["item"].lower().split():
+        unit = None
+    quantity = _number(line["quantity"]) if line["quantity"] is not None else None
+    return " ".join(part for part in (quantity, unit, line["item"]) if part)
 
 
 def summary(orders: list[dict]) -> dict:
@@ -52,10 +62,9 @@ def describe(order: dict) -> str:
     """One line of plain text for the chat's tool results."""
     parts = []
     for line in order["lines"]:
-        amount = " ".join(str(value) for value in (_number(line["quantity"]), line["unit"]) if value is not None)
         price = f" at {_number(line['unit_price'])} each" if line["unit_price"] is not None else ""
         total = f" = {_number(line['total'])}" if line["total"] is not None else ""
-        parts.append(f"{amount + ' ' if amount else ''}{line['item']}{price}{total}")
+        parts.append(f"{line['label']}{price}{total}")
     money = [f"total {_number(order['total'])}" if order["total"] is not None else "total unknown (a price or quantity is missing)"]
     if order["advance"] is not None:
         money.append(f"advance {_number(order['advance'])}")

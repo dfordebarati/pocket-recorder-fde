@@ -476,9 +476,8 @@ function orderView(order, withSource) {
   const head = momentLine(order.recording_id, order.said_at_ms, order.customer || "Customer not named",
     [withSource && order.title, delivery && `delivery ${delivery}`]);
   const lines = el("ul", { class: "order-lines", role: "list" }, order.lines.map((line) => {
-    const amount = [line.quantity, line.unit].filter((part) => part !== null).join(" ");
     const price = line.unit_price === null ? "price not said" : `${MONEY.format(line.unit_price)} each`;
-    return el("li", {}, el("span", {}, `${amount ? `${amount} ` : ""}${line.item}, ${price}`),
+    return el("li", {}, el("span", {}, `${line.label}, ${price}`),
       el("span", { class: "mono" }, line.total === null ? "" : MONEY.format(line.total)));
   }));
   const money = [

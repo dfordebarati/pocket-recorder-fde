@@ -167,3 +167,11 @@ def test_orders_keep_the_numbers_said_and_the_app_does_the_sums(client, monkeypa
     assert orders.describe(sunita) == ("Sunita Kapoor: 20 metres blue cotton at 240 each = 4800; "
                                        "3 maroon silk saree at 4500 each = 13500; total 18300, advance 5000, "
                                        "still due 13300; delivery by Saturday (2026-11-07)")
+
+
+def test_a_unit_the_item_already_names_is_not_repeated():
+    lines = [{"item": "packaging boxes", "quantity": 2000, "unit": "boxes", "unit_price": 42},
+             {"item": "blue cotton", "quantity": 20, "unit": "metres", "unit_price": 240},
+             {"item": "blouse pieces", "quantity": None, "unit": None, "unit_price": None}]
+    labels = [line["label"] for line in orders.priced({"advance": None}, lines)["lines"]]
+    assert labels == ["2000 packaging boxes", "20 metres blue cotton", "blouse pieces"]

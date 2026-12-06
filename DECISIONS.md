@@ -48,3 +48,4 @@ One line per real choice: what, why, what was rejected.
 - The Ask box sits on a solid strip pinned to the bottom of the page, because a plain sticky form stopped short of the page's bottom padding and hid the Confirm buttons.
 - Refused uploads are logged with the device, start time, length and reason, because the recorder only sees a status code and the 400 for its empty 30 s clips was invisible without it.
 - A recorder upload's title is replaced each time the model re-runs; only a sample's file-name title is kept, because a re-run after a better transcript kept the old "Firing photo" title.
+- An order line reads quantity, unit and item, and the unit is left out when the item already names it, because the model gave unit "boxes" for "packaging boxes" and the page read "2000 boxes packaging boxes". The page and the chat tool share one wording from `app/orders.py`.
