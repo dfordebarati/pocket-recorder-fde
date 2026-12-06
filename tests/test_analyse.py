@@ -72,12 +72,22 @@ def test_analysis_is_checked_then_served(client, monkeypatch):
 def test_a_title_from_the_file_name_is_kept(client, monkeypatch):
     assert post(client).status_code == 201
     with db.connect() as conn:
-        conn.execute("UPDATE recordings SET title = 'Hiring sync' WHERE id = ?", (RECORDING_ID,))
+        conn.execute("UPDATE recordings SET title = 'Hiring sync', source = 'sample' WHERE id = ?", (RECORDING_ID,))
     add_transcript([(0, "Final interviews are on Monday.")])
     fake_model(monkeypatch, analyse.Analysis(title="Interview planning", summary="Interviews.", speakers=[],
                                              action_items=[], orders=[], meetings=[], people=[]))
     analyse.analyse(RECORDING_ID)
     assert client.get(f"/api/recordings/{RECORDING_ID}").json()["title"] == "Hiring sync"
+
+
+def test_a_rerun_replaces_an_uploads_old_title(client, monkeypatch):
+    assert post(client).status_code == 201
+    add_transcript([(0, "Please send me the wiring photo.")])
+    for title in ("Firing photo", "Wiring photo"):
+        fake_model(monkeypatch, analyse.Analysis(title=title, summary="A photo.", speakers=[],
+                                                 action_items=[], orders=[], meetings=[], people=[]))
+        analyse.analyse(RECORDING_ID)
+    assert client.get(f"/api/recordings/{RECORDING_ID}").json()["title"] == "Wiring photo"
 
 
 def test_silence_skips_the_model(client, monkeypatch):

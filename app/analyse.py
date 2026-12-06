@@ -150,9 +150,13 @@ def _store(recording_id: str, result: Analysis, starts: dict[int, int]) -> None:
         conn.execute("UPDATE speakers SET name = NULL, role = NULL WHERE recording_id = ?", (recording_id,))
         conn.executemany("UPDATE speakers SET name = ?, role = ? WHERE recording_id = ? AND speaker = ?",
                          [(_text(item.name), _text(item.role), recording_id, item.speaker) for item in result.speakers])
-        # A title from the sample file name wins over the model's; uploads from the recorder have none.
-        conn.execute("UPDATE recordings SET summary = ?, title = COALESCE(title, ?) WHERE id = ?",
-                     (result.summary.strip(), _text(result.title), recording_id))
+        # A title from a sample's file name wins over the model's. A recorder upload's title always comes
+        # from the model, so a re-run replaces it instead of keeping a title written from an older transcript.
+        title = _text(result.title)
+        conn.execute("""UPDATE recordings SET summary = ?,
+                          title = CASE WHEN source = 'sample' THEN COALESCE(title, ?) ELSE ? END
+                        WHERE id = ?""",
+                     (result.summary.strip(), title, title, recording_id))
 
 
 def _text(value: str | None) -> str | None:
